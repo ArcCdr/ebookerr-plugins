@@ -21,12 +21,12 @@ dev = [
     "pymupdf==2.1",
     "python-docx==1.2.0",
     "striprtf==0.0.35",
-    "charset-normalizer>=3.3",
+    "charset-normalizer>=3.5.3",
     # tests, lint and type checks
     "pytest>=8.0",
     "responses>=0.25",
     "reportlab>=4.0",
-    "ruff>=0.17.5",
+    "ruff>=0.17.6",
     "mypy>=1.10",
     "check-jsonschema>=0.39",  # scripts/check.py validates the workflows and dependabot.yml against SchemaStore's schemas
     "packaging>=24",  # scripts/requirement_pins.py parses requirements
