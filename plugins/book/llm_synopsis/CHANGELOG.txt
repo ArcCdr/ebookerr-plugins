@@ -1,3 +1,6 @@
+== 1.6.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 1.5.0 ==
 The Model setting lists the models your server offers; you can still type any name. Needs ebookerr 2.26.1 or later.
 
