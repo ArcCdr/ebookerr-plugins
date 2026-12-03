@@ -1,3 +1,6 @@
+== 1.6.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 1.5.0 ==
 Signing in and reading your activity wall pass Literotica's browser check through the challenge solver set in Settings → General. Needs ebookerr 2.27.0 or later.
 
