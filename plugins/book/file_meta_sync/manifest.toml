@@ -1,6 +1,6 @@
 id = "file_meta_sync"
 name = "File metadata sync"
-version = "2.4.0"
+version = "2.5.0"
 type = "book"
 spi_version = "4.0"
 entrypoint = "entrypoint.py"
