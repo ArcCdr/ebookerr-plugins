@@ -1,3 +1,6 @@
+== 2.6.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 2.5.0 ==
 Lists and reads stories on sites that answer with a browser check, through the challenge solver set in Settings → General. A site that accepts the solver's pass for a quick check but refuses it to FanFicFare is then fetched through the solver page by page. Needs ebookerr 2.27.0 or later.
 
