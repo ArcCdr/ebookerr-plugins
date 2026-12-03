@@ -1,6 +1,6 @@
 id = "docx_download_source"
 name = "DOCX download"
-version = "1.6.0"
+version = "1.7.0"
 type = "source"
 spi_version = "4.0"
 description = "Downloads a DOCX and converts it to EPUB in the library."
