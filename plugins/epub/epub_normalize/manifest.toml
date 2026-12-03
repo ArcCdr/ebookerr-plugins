@@ -1,6 +1,6 @@
 id = "epub_normalize"
 name = "EPUB Normalize"
-version = "2.0.2"
+version = "2.1.0"
 type = "epub"
 spi_version = "4.0"
 description = "Strip publisher styling that stops your reader applying its own fonts, colours, sizes, spacing and margins."

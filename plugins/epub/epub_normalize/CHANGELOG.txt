@@ -1,3 +1,6 @@
+== 2.1.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 2.0.2 ==
 The Normalize styling action describes more clearly what it removes.
 
