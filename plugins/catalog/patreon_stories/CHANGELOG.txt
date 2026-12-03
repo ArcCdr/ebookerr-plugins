@@ -1,3 +1,6 @@
+== 2.8.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 2.7.0 ==
 A browser check on Patreon is passed through the challenge solver set in Settings → General, and no longer reads as an expired session cookie. Needs ebookerr 2.27.0 or later.
 
