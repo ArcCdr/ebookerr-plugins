@@ -60,8 +60,8 @@ class TestManifest:
         assert manifest.id == "epub_chapter_reorder"
         assert manifest.name == "Chapter Reorder"
 
-    def test_version_is_2_5_1(self) -> None:
-        assert EpubChapterReorderPlugin().manifest.version == "2.5.1"
+    def test_version_is_2_6_0(self) -> None:
+        assert EpubChapterReorderPlugin().manifest.version == "2.6.0"
 
     def test_declares_one_book_selection_trigger(self) -> None:
         manifest = EpubChapterReorderPlugin().manifest
