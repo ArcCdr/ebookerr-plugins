@@ -44,9 +44,9 @@ The sync, for one freshly-downloaded book (:meth:`KavitaService.sync`):
    exposes only a raw page number, never a resumable locator payload), so ``RPH-ANC-6``'s
    fast path does not apply and ``sync`` never sets ``external_locator``.
 5. Write the ``external_*`` fields (provider, ids, progress, deep link, timestamps) and
-   capture the semantic read position through the core anchoring orchestrator
-   (:func:`~ebookerr_sdk.providers.anchoring.capture_position`, ``RPH-FACT-6``)
-   for the caller to change-gate and store (``RPH-ARCH-3``); the captured chapter's title and
+   capture Kavita's bookmark through the core anchoring orchestrator
+   (:func:`~ebookerr_sdk.providers.anchoring.capture_bookmark`, ``RPH-FACT-6``)
+   for the core to change-gate and store (``RPH-ARCH-3``); the captured chapter's title and
    key come from the joined chapter table, not from Kavita's own (often title-less) TOC
    (``RPH-ANC-7``). A captured position is dated with Kavita's own ``lastModifiedUtc`` (now,
    when Kavita has none or the sync itself just wrote the bookmark), and a book whose chapters
@@ -55,12 +55,12 @@ The sync, for one freshly-downloaded book (:meth:`KavitaService.sync`):
 The service reports Kavita's own fresh finished flag on every sync/enrich — Kavita has no
 completion flag of its own, so "finished" is ``pageNum >= total pages`` (``RPH-FACT-7``),
 read from the page this sync just read, never from the pre-sync merged view (``RPH-SRC-4``)
-— and returns its capture as ``SyncResult.read_position`` for the plugin to place on
-``BookPatch.read_position``; it decides nothing about history, backward moves or local
+— and returns its capture as ``SyncResult.capture`` for the plugin to place on
+``BookPatch.capture`` on every call; it decides nothing about history, backward moves or local
 backups — the core owns all three (``RPH-ARCH-3``).
 
 The service makes no DB writes itself: every outcome is returned as ``SyncResult.fields``
-plus an optional ``SyncResult.read_position``, for the caller
+plus an optional ``SyncResult.capture``, for the caller
 (:class:`~kavita_sync.plugin.KavitaSyncPlugin`) to persist through the standard
 apply path. Kavita being disabled/unreachable is non-fatal: :meth:`KavitaService.enrich`
 returns a not-``ok`` result on any failure, ``attempted=True`` except when an open
@@ -78,7 +78,9 @@ A reading client's write-through (RDG-D4) is write_position(book, target): the s
 gate it, the file's chapter is resolved again with find_chapter (a progress write needs the
 chapter's real volume id, which the stored link does not keep), Kavita's chapter table is
 checked, the target is placed quietly by restore_to_target and the book is read back as
-refresh reads it.
+refresh reads it. It is refused (``newer``, nothing written) while Kavita's bookmark was
+stored after the stamp ebookerr last read (``expected``), since Kavita overwrites
+unconditionally.
 
 Deleting a book is **nudge-only**:
 Kavita has no direct delete API. When a deleted book has a stored ``external_library_id``,
@@ -109,8 +111,9 @@ from ebookerr_sdk.providers.anchoring import (
     REANCHOR_UNMATCHED,
     REANCHOR_WRITTEN,
     AnchorJoin,
-    capture_position,
+    capture_bookmark,
     join_anchors,
+    moved_since,
     reanchor_bookmark,
     restore_to_target,
 )
@@ -122,6 +125,7 @@ from ebookerr_sdk.providers.scan_ledger import ScanLedger, file_changed_at
 from ebookerr_sdk.providers.urls import deep_link_base
 from ebookerr_sdk.spi import (
     BookView,
+    Capture,
     CircuitGuard,
     CircuitOpenError,
     ReadPosition,
@@ -201,7 +205,7 @@ class SyncResult:
     """Outcome of one :meth:`KavitaService.sync` or :meth:`KavitaService.enrich` call.
 
     Carries no side effects itself — the caller
-    (:class:`~kavita_sync.plugin.KavitaSyncPlugin`) wraps ``fields``/``read_position``
+    (:class:`~kavita_sync.plugin.KavitaSyncPlugin`) wraps ``fields``/``capture``
     into a ``BookPatch`` for the single apply path to persist.
 
     Attributes:
@@ -212,8 +216,9 @@ class SyncResult:
             :meth:`KavitaService.enrich` call regardless of outcome, reports ``True``.
         fields: Column -> value mapping of outcome fields for the caller to persist
             (ids, timestamps, reading state, rating).
-        read_position: Semantic read position captured from the TOC + current page
-            (``RPH-ARCH-3``), or ``None`` when the book has no usable TOC or is unread.
+        capture: Kavita's bookmark freshly read this call, as the TOC + current page place it
+            and Kavita's own stamp of the move (``RPH-ARCH-3``), or ``None`` when the book has
+            no usable TOC or is unread.
         reanchor_notice: A user-facing sentence when a restore or re-anchor placed the
             bookmark on a facet weaker than key or title (``RPH-ANC-5``); ``None``
             otherwise.
@@ -246,7 +251,7 @@ class SyncResult:
     message: str = ""
     attempted: bool = True
     fields: Mapping[str, Any] = field(default_factory=dict)
-    read_position: ReadPosition | None = None
+    capture: Capture | None = None
     reanchor_notice: str | None = None
     restore_attempted: bool = False
     restore_landed: bool = False
@@ -352,7 +357,7 @@ class KavitaService:
           folder-scan request and a page to restore or re-anchor the reader's position. Reading
           state is otherwise Kavita's and is only read back.
         - Nothing here writes to the app's database: the caller persists ``SyncResult.fields``
-          and ``SyncResult.read_position``.
+          and ``SyncResult.capture``.
         - Every ``sync`` and ``enrich`` finds the book's chapter again by its ``output_filename``,
           because Kavita gives a re-indexed file a new chapter id; a different id from the stored
           one is reported as ``relinked``. A folder scan, which needs ``library_path``, is asked
@@ -708,11 +713,10 @@ class KavitaService:
             if kavita_rating is not None:
                 fields = {**fields, "rating": int(kavita_rating)}
 
-        read_position = capture_position(
+        capture = capture_bookmark(
             self,
             str(ref.chapter_id),
             join=self._build_join(book, ref.chapter_id),
-            stored=book.read_position,
             captured_at=_position_time(progress, self._now()),
             provider_name="Kavita",
             book_title=book.title,
@@ -720,15 +724,13 @@ class KavitaService:
             warnings=self._capture_warnings,
         )
 
-        return SyncResult(
-            True, "enriched", fields=fields, read_position=read_position, relinked=relinked
-        )
+        return SyncResult(True, "enriched", fields=fields, capture=capture, relinked=relinked)
 
     def sync(self, book: BookView, *, restore_target: ReadPosition | None = None) -> SyncResult:
         """Find/rate/read-back one book in Kavita and write the external_* fields.
 
         See the module docstring for the full numbered sequence. Makes no DB write
-        itself — the caller persists ``SyncResult.fields``/``read_position``.
+        itself — the caller persists ``SyncResult.fields``/``capture``.
         Operates on the merged ``BookView`` snapshot (EDIT-D14). A chapter another library
         row already owns is refused with a message naming that row, after one WARNING
         naming both books (``EXP-149``, ``EXP-187``).
@@ -973,9 +975,14 @@ class KavitaService:
                 book_read=book.progress.completed,
                 book_title=book.title,
                 provider_name="Kavita",
+                since=book.restore_since,
             )
             wrote_bookmark = outcome.written
-            restore_landed = outcome.action in (REANCHOR_WRITTEN, REANCHOR_ALREADY)
+            # A bookmark moved after the marker was set is left in place: the marker is
+            # consumed (attempted) but nothing was delivered (RPH-ARCH-4).
+            restore_landed = (
+                outcome.action in (REANCHOR_WRITTEN, REANCHOR_ALREADY) and not outcome.moved_on
+            )
             reanchor_notice = outcome.notice
             if outcome.written:
                 page_num = int(self._client.get_progress(ref.chapter_id).get("pageNum", 0))
@@ -1025,15 +1032,14 @@ class KavitaService:
         )
 
         if stale:
-            read_position: ReadPosition | None = None
+            capture: Capture | None = None
         else:
             # A bookmark ebookerr itself just wrote is dated now, so a restored position is the
             # newest entry (RPH-REST-8).
-            read_position = capture_position(
+            capture = capture_bookmark(
                 self,
                 str(ref.chapter_id),
                 join=join,
-                stored=book.read_position,
                 captured_at=self._now().isoformat()
                 if wrote_bookmark
                 else _position_time(progress, self._now()),
@@ -1048,7 +1054,7 @@ class KavitaService:
             True,
             "synced",
             fields=fields,
-            read_position=read_position,
+            capture=capture,
             reanchor_notice=reanchor_notice,
             restore_attempted=restore_attempted,
             restore_landed=restore_landed,
@@ -1203,11 +1209,10 @@ class KavitaService:
         self._ref_cache[str(ref.chapter_id)] = ref
         progress = self._client.get_progress(ref.chapter_id)
         fields = self._write_back(book, ref, progress)
-        read_position = capture_position(
+        capture = capture_bookmark(
             self,
             str(ref.chapter_id),
             join=self._build_join(book, ref.chapter_id),
-            stored=book.read_position,
             captured_at=_position_time(progress, self._now()),
             provider_name="Kavita",
             book_title=book.title,
@@ -1221,9 +1226,11 @@ class KavitaService:
             fields["external_read_position"],
             ref.total_pages,
         )
-        return SyncResult(True, "refreshed", fields=fields, read_position=read_position)
+        return SyncResult(True, "refreshed", fields=fields, capture=capture)
 
-    def write_position(self, book: BookView, target: ReadPosition) -> tuple[str, SyncResult | None]:
+    def write_position(
+        self, book: BookView, target: ReadPosition, *, expected: str | None = None
+    ) -> tuple[str, SyncResult | None]:
         """Put Kavita's reading position at *target*, then read the book back (``RDG-D4``).
 
         The write-through of one of ebookerr's reading clients: no rating, scan or metadata
@@ -1239,10 +1246,14 @@ class KavitaService:
         Args:
             book: A book linked to Kavita (chapter, series and library ids, a page total).
             target: Where the reader is, in the book's current chapter table.
+            expected: The Kavita stamp (``external_progress_modified``) ebookerr last read, or
+                ``None`` to write over whatever Kavita holds. The write is refused while the
+                bookmark was stored after it.
 
         Returns:
-            The status (one of ``READ_STATE_WRITE_STATUSES``) and, for ``written`` or
-            ``already``, the read-back; ``None`` otherwise. ``rejected`` without stored ids
+            The status (one of ``READ_STATE_WRITE_STATUSES``) and, for ``written``, ``already``
+            or ``newer``, the read-back (its ``capture`` is Kavita's bookmark); ``None``
+            otherwise. ``rejected`` without stored ids
             or when Kavita no longer finds the file; ``moved`` when Kavita now files the book
             under another chapter than the stored link (the next sync relinks it); ``stale``
             when Kavita's chapter table does not describe the file on disk.
@@ -1264,14 +1275,14 @@ class KavitaService:
                 with self._guard():
                     if not self._connection_ok():
                         raise ProviderUnreachable("connection probe failed")
-                    status, result = self._write_reachable(book, stored, target)
+                    status, result = self._write_reachable(book, stored, target, expected)
             except CircuitOpenError as exc:
                 raise ProviderUnreachable("circuit open") from exc
         logger.debug('Kavita write-through for "%s": %s', book.title, status)
         return status, result
 
     def _write_reachable(
-        self, book: BookView, stored: KavitaRef, target: ReadPosition
+        self, book: BookView, stored: KavitaRef, target: ReadPosition, expected: str | None
     ) -> tuple[str, SyncResult | None]:
         """The write-through once Kavita answered its probe (see :meth:`write_position`)."""
         self._ref_cache.clear()
@@ -1286,19 +1297,30 @@ class KavitaService:
         join = self._build_join(book, ref.chapter_id)
         if not join.consistent:
             return "stale", None
-        outcome = restore_to_target(
-            self,
-            str(ref.chapter_id),
-            target=target,
-            join=join,
-            provider_finished=provider_finished,
-            book_read=book.progress.completed,
-            book_title=book.title,
-            provider_name="Kavita",
-            quiet=True,
-        )
-        status = _WRITE_STATUSES[outcome.action]
-        if status not in ("written", "already"):
+        # Kavita overwrites unconditionally, so the bookmark is read first: one stored after
+        # the stamp ebookerr last saw is never written over (RDG-D4).
+        if moved_since(self.read_bookmark(str(ref.chapter_id)), expected):
+            logger.debug(
+                'Kavita write-through for "%s" refused: the bookmark moved after the expected '
+                "stamp %s",
+                book.title,
+                expected,
+            )
+            status = "newer"
+        else:
+            outcome = restore_to_target(
+                self,
+                str(ref.chapter_id),
+                target=target,
+                join=join,
+                provider_finished=provider_finished,
+                book_read=book.progress.completed,
+                book_title=book.title,
+                provider_name="Kavita",
+                quiet=True,
+            )
+            status = _WRITE_STATUSES[outcome.action]
+        if status not in ("written", "already", "newer"):
             return status, None
         return status, self._refresh_reachable(book, stored)
 
@@ -1485,7 +1507,11 @@ class KavitaService:
         start page — which means a Kavita bookmark always resolves except when there is
         none. Kavita reaches the core's re-anchor branch only via "the provider holds no
         bookmark", never via "the bookmark points at something gone".
-        ``covers`` is the progress range a write would put on that same page (``RPH-SRC-5``).
+        ``covers`` is the progress range a write would put on that same page (``RPH-SRC-5``);
+        ``moved_at`` is Kavita's ``lastModifiedUtc`` as UTC ISO-8601 (a naive stamp is UTC),
+        the stamp reported as ``external_progress_modified``. Kavita names no device and
+        ebookerr's own writes are not told apart, so ``device_id``, ``device_name`` stay
+        ``None`` and ``by_ebookerr`` ``False``.
 
         Args:
             item_id: The provider's own id for the book (keyed by str(chapter_id)).
@@ -1496,7 +1522,8 @@ class KavitaService:
         ref = self._ref_cache.get(item_id)
         if ref is None:
             return None
-        page_num = int(self._client.get_progress(ref.chapter_id).get("pageNum", 0) or 0)
+        progress = self._client.get_progress(ref.chapter_id)
+        page_num = int(progress.get("pageNum", 0) or 0)
         if page_num <= 0:
             return None
         anchors = self.list_anchors(item_id)
@@ -1509,12 +1536,14 @@ class KavitaService:
             return None
         start = int(containing.ref)
         span, max_page = _page_bounds(anchors, start, ref.total_pages)
+        stamp = _kavita_instant(progress.get("lastModifiedUtc"))
         return ProviderBookmark(
             ref=containing.ref,
             title=containing.title,
             progression=min(1.0, max(0.0, (page_num - start) / span)),
             raw={"pageNum": page_num},
             covers=_page_covers(page_num, start, span, max_page),
+            moved_at=stamp.astimezone(UTC).isoformat() if stamp is not None else None,
         )
 
     def place_bookmark(

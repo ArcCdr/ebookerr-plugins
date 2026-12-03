@@ -8,13 +8,24 @@ client's place only over a bookmark nobody else moved since the stamp ebookerr r
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from ebookerr_sdk.spi import ReadPosition
-from test_kavita_service import FakeKavita, _EchoingKavita, service
+from test_kavita_service import FakeKavita, service
 from test_kavita_write_through import _TARGET, _TOC, _client, _view
 
 _NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
+
+
+class _StampedEchoKavita(FakeKavita):
+    """Echoes the last page saved, keeping the bookmark's ``lastModifiedUtc`` like Kavita."""
+
+    def get_progress(self, chapter_id: int) -> dict[str, Any]:
+        """Return the canned progress with ``pageNum`` replaced by the last page saved."""
+        if self.save_progress_calls:
+            return {**self.get_progress_result, "pageNum": self.save_progress_calls[-1][1]}
+        return self.get_progress_result
 
 
 def _stamped(cls: type[FakeKavita], stamp: str, *, page: int = 1) -> FakeKavita:
@@ -28,7 +39,7 @@ def _stamped(cls: type[FakeKavita], stamp: str, *, page: int = 1) -> FakeKavita:
     "stamp", ["2026-12-03T08:00:00", "2026-12-03T08:00:00Z"], ids=["naive", "zulu"]
 )
 def test_the_bookmark_carries_kavitas_stamp(stamp: str) -> None:
-    """``lastModifiedUtc`` (naive means UTC) is the bookmark's ``moved_at`` and the capture's date."""
+    """``lastModifiedUtc`` (naive means UTC) is the bookmark's ``moved_at`` and capture date."""
     client = _stamped(FakeKavita, stamp, page=2)
     svc = service(client, now=lambda: _NOW)
 
@@ -52,8 +63,8 @@ def test_the_bookmark_carries_kavitas_stamp(stamp: str) -> None:
 def test_write_through_refuses_a_bookmark_moved_since_expected(
     expected: str, status: str, saves: int
 ) -> None:
-    """A bookmark stored after ``expected`` is left alone and read back; an equal stamp is written."""
-    client = _stamped(_EchoingKavita, "2026-12-03T08:00:00")
+    """A bookmark stored after ``expected`` is left alone; an equal stamp is written."""
+    client = _stamped(_StampedEchoKavita, "2026-12-03T08:00:00")
 
     answer, result = service(client, now=lambda: _NOW).write_position(
         _view(), _TARGET, expected=expected
@@ -69,7 +80,7 @@ def test_write_through_refuses_a_bookmark_moved_since_expected(
 
 
 def test_a_marker_set_before_a_newer_server_move_is_not_placed() -> None:
-    """``restore_since`` 10:00, Kavita moved at 10:05: no save, marker consumed, capture returned."""
+    """``restore_since`` 10:00, Kavita moved at 10:05: no save, marker consumed, capture kept."""
     client = _stamped(FakeKavita, "2026-12-03T10:05:00Z")
     view = _view(restore_since="2026-12-03T10:00:00+00:00")
 
@@ -99,4 +110,3 @@ def test_an_unchanged_bookmark_is_still_captured_with_its_covers() -> None:
 
     assert result.capture is not None
     assert result.capture.covers is not None
-

@@ -27,8 +27,8 @@ immediately, and one ``KavitaService`` is built per call:
 - The core's live read-state calls (LIB-D14) -> ``read_state_changes`` / ``refresh_read_state``,
   both read-only.
 - A reading client's position (RDG-D4) -> ``write_read_state``: one
-  ``service.write_position(view, position)`` call; its read-back, when there is one, becomes
-  a read-state-only patch.
+  ``service.write_position(view, position, expected=...)`` call; its read-back, when there is
+  one, becomes a read-state-only patch.
 
 **Settings** (schema-driven, ``plugin.kavita_sync.*``): ``server`` (Kavita base URL),
 ``api_key`` (secret), ``external_url`` (optional, used for deep links, defaults to ``server``),
@@ -37,7 +37,7 @@ folder scans of newly downloaded books), ``scan_retry_max``/``scan_retry_delay``
 sync waits for Kavita to re-index a changed file before giving up, ``CHC-D12``).
 
 **Semantic read-position capture/restore** (SPI 1.4): every call threads
-``SyncResult.read_position`` straight into the returned ``BookPatch(read_position=...)``
+``SyncResult.capture`` straight into the returned ``BookPatch(capture=...)``
 unchanged — this plugin performs no comparison or storage itself (``RPH-ARCH-3``,
 ``RPH-REST-3``). When ``view.restore_target`` is set, it is passed straight through to
 ``service.sync``. A pending ``restore_target`` is consumed only when the call actually
@@ -429,8 +429,8 @@ def _sync_book(ctx: PluginContext, service: KavitaService, view: BookView) -> Bo
         )
     # Record the provider link attempt outcome.
     _record_link_attempt(ctx, view, result, fields)
-    if fields or result.read_position is not None:
-        return BookPatch(book_id=view.book_id, fields=fields, read_position=result.read_position)
+    if fields or result.capture is not None:
+        return BookPatch(book_id=view.book_id, fields=fields, capture=result.capture)
     return None
 
 
@@ -448,8 +448,8 @@ class KavitaSyncPlugin:
     built from the connection settings. The service returns ``SyncResult`` objects; the
     plugin translates these into ``BookPatch`` objects for the core to persist: for
     ``enrich`` the result's fields (with the restore-marker and link-attempt fields) and
-    ``read_position``, for the read-state hooks only ``READ_STATE_FIELDS`` and
-    ``read_position``. The plugin makes no DB writes itself.
+    ``capture``, for the read-state hooks only ``READ_STATE_FIELDS`` and
+    ``capture``. The plugin makes no DB writes itself.
 
     Lifecycle and invariants:
         One ``KavitaService`` is built per ``enrich`` call; settings are read fresh each
@@ -593,7 +593,7 @@ class KavitaSyncPlugin:
 
         Uses each book's stored ids and page total only (:meth:`KavitaService.refresh`): no
         search, rating, scan, progress write or restore. Each answered book yields a patch
-        carrying only ``READ_STATE_FIELDS`` and its captured ``read_position``; a book that
+        carrying only ``READ_STATE_FIELDS`` and its ``capture``; a book that
         cannot be refreshed is skipped at DEBUG, for the full sync.
 
         Args:
@@ -630,7 +630,7 @@ class KavitaSyncPlugin:
                         for key, value in result.fields.items()
                         if key in READ_STATE_FIELDS
                     },
-                    read_position=result.read_position,
+                    capture=result.capture,
                 )
             )
         ctx.logger.debug(
@@ -639,28 +639,36 @@ class KavitaSyncPlugin:
         return patches
 
     def write_read_state(
-        self, book: BookView, position: ReadPosition, ctx: PluginContext
+        self,
+        book: BookView,
+        position: ReadPosition,
+        ctx: PluginContext,
+        *,
+        expected: str | None = None,
     ) -> ReadStateWrite:
         """Write a reading position through to Kavita, then read it back (``RDG-D4``).
 
         One short call (:meth:`KavitaService.write_position`): no search beyond the file's
         own chapter, no rating, scan or restore-marker handling. Settings are read fresh. A
-        ``written`` or ``already`` answer carries the read-back as a patch holding only
-        ``READ_STATE_FIELDS`` and the captured ``read_position``.
+        bookmark stored after ``expected`` is left alone and answered ``newer``. A ``written``,
+        ``already`` or ``newer`` answer carries the read-back as a patch holding only
+        ``READ_STATE_FIELDS`` and the ``capture`` of Kavita's bookmark.
 
         Args:
             book: The linked book (stored chapter, series and library ids).
             position: Where the reader is, in the book's current chapter table.
             ctx: Plugin invocation context (settings, logger).
+            expected: The Kavita stamp ebookerr last read (``external_progress_modified``), or
+                ``None`` to write over whatever Kavita holds.
 
         Returns:
-            The outcome and, for ``written`` or ``already``, the read-back.
+            The outcome and, for ``written``, ``already`` or ``newer``, the read-back.
 
         Raises:
             ProviderUnreachable: Kavita did not answer, or its breaker is open.
         """
         service = _build_service(ctx, enabled=_configured(ctx))
-        status, result = service.write_position(book, position)
+        status, result = service.write_position(book, position, expected=expected)
         if result is None:
             return ReadStateWrite(status=status)
         return ReadStateWrite(
@@ -668,6 +676,6 @@ class KavitaSyncPlugin:
             patch=BookPatch(
                 book_id=book.book_id,
                 fields={k: v for k, v in result.fields.items() if k in READ_STATE_FIELDS},
-                read_position=result.read_position,
+                capture=result.capture,
             ),
         )

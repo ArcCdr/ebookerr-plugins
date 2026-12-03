@@ -758,7 +758,7 @@ class TestEnrich:
             assert result[0].fields["external_link_error"] == "down"
 
     def test_patch_carries_read_position(self) -> None:
-        """enrich() includes read_position from sync result in patch."""
+        """enrich() includes the capture from the sync result in the patch."""
         book_repo = _FakeBookRepository()
         book1 = MagicMock()
         book1.book_id = "b1"
@@ -775,13 +775,15 @@ class TestEnrich:
         )
 
         # Mock service returns read_position
-        read_pos = api.ReadPosition(
-            captured_at="2026-01-01T00:00:00+00:00",
-            chapter_index=1,
-            chapter_progress=0.5,
+        read_pos = api.Capture(
+            position=api.ReadPosition(
+                captured_at="2026-01-01T00:00:00+00:00",
+                chapter_index=1,
+                chapter_progress=0.5,
+            )
         )
         mock_service = MagicMock()
-        mock_service.sync.return_value = SyncResult(ok=True, fields={}, read_position=read_pos)
+        mock_service.sync.return_value = SyncResult(ok=True, fields={}, capture=read_pos)
 
         with patch("kavita_sync.plugin._build_service", return_value=mock_service):
             result = plugin.enrich((view,), ctx)
@@ -789,7 +791,7 @@ class TestEnrich:
             # Should return one patch with read_position
             assert len(result) == 1
             assert result[0].book_id == "b1"
-            assert result[0].read_position == read_pos
+            assert result[0].capture == read_pos
 
     def test_no_marker_field_without_restore_target(self) -> None:
         """enrich() does not include marker field when restore_target is None."""
@@ -1962,10 +1964,12 @@ def test_a_kavita_chapter_id_change_never_authorises_a_history_purge() -> None:
         ok=True,
         fields={},
         relinked=True,
-        read_position=api.ReadPosition(
-            captured_at="2026-01-01T00:00:00+00:00",
-            chapter_index=1,
-            chapter_progress=0.1,
+        capture=api.Capture(
+            position=api.ReadPosition(
+                captured_at="2026-01-01T00:00:00+00:00",
+                chapter_index=1,
+                chapter_progress=0.1,
+            )
         ),
     )
 
@@ -2557,9 +2561,13 @@ class _WriteStub:
         self.result = result
         self.error = error
         self.calls: list[tuple[api.BookView, api.ReadPosition]] = []
+        self.expected: list[str | None] = []
 
-    def write_position(self, book: api.BookView, target: api.ReadPosition) -> Any:
+    def write_position(
+        self, book: api.BookView, target: api.ReadPosition, *, expected: str | None = None
+    ) -> Any:
         self.calls.append((book, target))
+        self.expected.append(expected)
         if self.error is not None:
             raise self.error
         return self.status, self.result
@@ -2590,10 +2598,12 @@ def test_write_read_state_keeps_only_read_state() -> None:
             "external_read_percent": 0.7,
             "external_item_url": "http://kavita.test/library/1/series/7",
         },
-        read_position=api.ReadPosition(
-            captured_at="2026-10-03T12:00:01+00:00",
-            chapter_index=7,
-            chapter_progress=0.0,
+        capture=api.Capture(
+            position=api.ReadPosition(
+                captured_at="2026-10-03T12:00:01+00:00",
+                chapter_index=7,
+                chapter_progress=0.0,
+            )
         ),
     )
     stub = _WriteStub("written", read_back)
@@ -2607,9 +2617,10 @@ def test_write_read_state_keeps_only_read_state() -> None:
     assert write.patch is not None
     assert write.patch.book_id == "b1"
     assert write.patch.fields == {"external_read_position": 7, "external_read_percent": 0.7}
-    assert write.patch.read_position is not None
-    assert write.patch.read_position.chapter_progress == 0.0
+    assert write.patch.capture is not None
+    assert write.patch.capture.position.chapter_progress == 0.0
     assert stub.calls == [(view, _WRITE_TARGET)]
+    assert stub.expected == [None]
 
 
 def test_write_read_state_without_a_read_back_has_no_patch() -> None:

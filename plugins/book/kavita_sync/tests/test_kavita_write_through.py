@@ -88,9 +88,9 @@ def test_a_target_in_a_one_page_chapter_writes_that_chapters_page() -> None:
     assert client.save_progress_calls == [(_ref(chapter_id=11, total_pages=4), 2)]
     assert result is not None
     assert result.fields["external_read_position"] == 2
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 2
-    assert result.read_position.chapter_progress == 0.0
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 2
+    assert result.capture.position.chapter_progress == 0.0
 
 
 def test_the_write_carries_the_chapters_real_volume_id() -> None:

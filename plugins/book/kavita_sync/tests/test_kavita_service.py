@@ -741,8 +741,8 @@ def test_sync_passes_the_packaged_chapter_count_to_the_capture() -> None:
     result = service(client).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.total_chapters == 2
+    assert result.capture is not None
+    assert result.capture.position.total_chapters == 2
 
 
 def test_enrich_passes_the_packaged_chapter_count_to_the_capture() -> None:
@@ -760,12 +760,12 @@ def test_enrich_passes_the_packaged_chapter_count_to_the_capture() -> None:
     result = service(client).enrich(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.total_chapters == 2
+    assert result.capture is not None
+    assert result.capture.position.total_chapters == 2
 
 
 def test_sync_returns_read_position() -> None:
-    """Full sync() with fakes → result.read_position.chapter_index == 1."""
+    """Full sync() with fakes → result.capture.position.chapter_index == 1."""
     from ebookerr_sdk.spi import ReadPosition
 
     ref = _ref(chapter_id=11, total_pages=10)
@@ -778,9 +778,9 @@ def test_sync_returns_read_position() -> None:
     result = service(client, now=lambda: FIXED_NOW).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert isinstance(result.read_position, ReadPosition)
-    assert result.read_position.chapter_index == 1
+    assert result.capture is not None
+    assert isinstance(result.capture.position, ReadPosition)
+    assert result.capture.position.chapter_index == 1
 
 
 def test_sync_uses_the_merged_title(caplog: Any) -> None:
@@ -980,8 +980,8 @@ def test_capture_uses_the_page_it_just_read_to_decide_finished() -> None:
     result = service(client).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 2
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 2
 
 
 def test_a_position_at_the_last_page_captures_the_last_chapter_position(
@@ -1018,9 +1018,9 @@ def test_a_position_at_the_last_page_captures_the_last_chapter_position(
     # Because prev was at chapter 30 and new is at chapter 5, a backward-move
     # warning is expected (the position regressed when it should not have).
     # No EPUB fixture; expectations remain derived from the TOC alone.
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 5  # Last chapter in BACKWARD_TOC
-    assert result.read_position.chapter_title == "Sample Beta - Ch 5"
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 5  # Last chapter in BACKWARD_TOC
+    assert result.capture.position.chapter_title == "Sample Beta - Ch 5"
 
 
 def test_kavita_has_no_raw_locator_layer() -> None:
@@ -1686,7 +1686,7 @@ def test_a_kavita_restore_lands_on_the_migrated_chapter() -> None:
     assert kavita_result.ok is True
     assert kavita_result.restore_landed is True
     assert kavita_result.restore_attempted is True
-    assert kavita_result.read_position is None
+    assert kavita_result.capture is None
     # Chapter 3 is at page 5, span is 2 (page 7 - 5), progress 0.5 → page 6
     assert kavita_client.save_progress_calls == [(kavita_ref, 6)]
     fields = dict(kavita_result.fields)
@@ -1729,8 +1729,8 @@ def test_a_kavita_sync_reports_the_semantic_position_the_migration_restores_afte
     kavita_result = kavita_service.sync(kavita_view)
 
     assert kavita_result.ok is True
-    read_position = kavita_result.read_position
-    assert read_position is not None
+    assert kavita_result.capture is not None
+    read_position = kavita_result.capture.position
     assert read_position.chapter_index == 3
     assert read_position.chapter_progress == 0.5
     assert read_position.chapter_number is None
@@ -3065,8 +3065,8 @@ def test_a_lost_kavita_position_is_re_anchored_from_the_stored_history() -> None
 
     assert result.ok is True
     assert client.save_progress_calls == [(ref, 30)]
-    assert result.read_position is not None
-    assert result.read_position.chapter_title == "Sample Beta - Ch 3"
+    assert result.capture is not None
+    assert result.capture.position.chapter_title == "Sample Beta - Ch 3"
     assert result.restore_attempted is False
 
 
@@ -3224,12 +3224,12 @@ def test_capture_uses_the_books_own_toc_when_available(build_epub: Any, tmp_path
     result = service(client, library_folder=library_folder).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
+    assert result.capture is not None
     # Chapter 1 at index 1 (after the front-matter Title Page/Contents entries)
-    assert result.read_position.chapter_title == "Chapter 1"
-    assert result.read_position.chapter_index == 1
+    assert result.capture.position.chapter_title == "Chapter 1"
+    assert result.capture.position.chapter_index == 1
     # Progress: page 9 is between pages 5-20, so (9-5)/(20-5) = 4/15 ≈ 0.267
-    assert result.read_position.chapter_progress == pytest.approx((9 - 5) / (20 - 5))
+    assert result.capture.position.chapter_progress == pytest.approx((9 - 5) / (20 - 5))
 
 
 def test_capture_is_stable_across_a_packaged_count_change(build_epub: Any, tmp_path: Any) -> None:
@@ -3263,16 +3263,16 @@ def test_capture_is_stable_across_a_packaged_count_change(build_epub: Any, tmp_p
     # First capture with num_chapters=2
     view1 = make_book_view(output_filename="book.epub", num_chapters=2, chapter_table=chapter_table)
     result1 = service(client, library_folder=library_folder).sync(view1)
-    assert result1.read_position is not None
-    index1 = result1.read_position.chapter_index
-    title1 = result1.read_position.chapter_title
+    assert result1.capture is not None
+    index1 = result1.capture.position.chapter_index
+    title1 = result1.capture.position.chapter_title
 
     # Second capture with num_chapters=3 (changed count)
     view2 = make_book_view(output_filename="book.epub", num_chapters=3, chapter_table=chapter_table)
     result2 = service(client, library_folder=library_folder).sync(view2)
-    assert result2.read_position is not None
-    index2 = result2.read_position.chapter_index
-    title2 = result2.read_position.chapter_title
+    assert result2.capture is not None
+    index2 = result2.capture.position.chapter_index
+    title2 = result2.capture.position.chapter_title
 
     # Should be identical
     assert index1 == index2
@@ -3307,8 +3307,8 @@ def test_capture_without_a_library_folder_keeps_the_previous_basis(
     # "Title Page" and "Contents" match no chapter_table title, so they stay front matter;
     # "Chapter 1" is the first content chapter, index 1 — unaffected by library_folder.
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 1
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 1
 
 
 def test_semantic_from_pages_is_gone() -> None:
@@ -3401,7 +3401,7 @@ def test_a_never_read_book_captures_nothing(build_epub: Any, tmp_path: Any, capl
 
     assert result.ok is True
     # Never-read books capture nothing
-    assert result.read_position is None
+    assert result.capture is None
     # No capture log line (RPH-SRC-5)
     capture_lines = [r for r in caplog.records if "Captured the Kavita read position" in r.message]
     assert len(capture_lines) == 0
@@ -3809,8 +3809,8 @@ def test_a_changed_file_waits_for_kavita_to_re_index(caplog: pytest.LogCaptureFi
     assert result.ok is True
     assert client.scan_folder_calls == ["/books/An Author"]
     assert 'Kavita re-indexed "The Long Orbit" (chapter_id=11) after 3 poll(s)' in caplog.text
-    assert result.read_position is not None
-    assert result.read_position.chapter_title == "Ch 1"
+    assert result.capture is not None
+    assert result.capture.position.chapter_title == "Ch 1"
 
 
 def test_kavita_never_re_indexing_skips_read_position_work(
@@ -3847,7 +3847,7 @@ def test_kavita_never_re_indexing_skips_read_position_work(
         )
 
     assert result.ok is True
-    assert result.read_position is None
+    assert result.capture is None
     assert result.restore_attempted is False
     assert client.save_progress_calls == []
     assert (
@@ -3886,7 +3886,7 @@ def test_a_stale_toc_without_a_nudge_is_skipped(caplog: pytest.LogCaptureFixture
 
     assert result.ok is True
     assert client.scan_folder_calls == []  # sizes match: no nudge, no wait
-    assert result.read_position is None
+    assert result.capture is None
     assert (
         'Read-position capture, re-anchor and restore skipped for "The Long Orbit"' in caplog.text
     )
@@ -4162,8 +4162,8 @@ def test_a_capture_is_stamped_with_the_servers_progress_time() -> None:
         client, view = _capturable("2026-07-02T11:58:55Z")
         result = getattr(service(client, now=lambda: FIXED_NOW), method)(view)
 
-        assert result.read_position is not None
-        assert result.read_position.captured_at == "2026-07-02T11:58:55+00:00"
+        assert result.capture is not None
+        assert result.capture.position.captured_at == "2026-07-02T11:58:55+00:00"
 
 
 def test_a_capture_without_a_kavita_date_is_stamped_now() -> None:
@@ -4173,8 +4173,8 @@ def test_a_capture_without_a_kavita_date_is_stamped_now() -> None:
 
         result = service(client, now=lambda: FIXED_NOW).refresh(view)
 
-        assert result.read_position is not None
-        assert result.read_position.captured_at == "2026-07-02T12:00:00+00:00"
+        assert result.capture is not None
+        assert result.capture.position.captured_at == "2026-07-02T12:00:00+00:00"
 
 
 def test_a_capture_stamp_from_the_future_is_clamped_to_now() -> None:
@@ -4183,8 +4183,8 @@ def test_a_capture_stamp_from_the_future_is_clamped_to_now() -> None:
 
     result = service(client, now=lambda: FIXED_NOW).refresh(view)
 
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-07-02T12:00:00+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-07-02T12:00:00+00:00"
 
 
 class _Saving(FakeKavita):
@@ -4225,8 +4225,8 @@ def test_a_capture_after_writing_the_bookmark_is_stamped_now() -> None:
     result = service(client, now=lambda: FIXED_NOW).sync(view, restore_target=target)
 
     assert result.restore_landed is True
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-07-02T12:00:00+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-07-02T12:00:00+00:00"
 
 
 @pytest.mark.pins("EXP-351")
