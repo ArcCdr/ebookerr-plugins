@@ -3095,8 +3095,8 @@ def test_sync_returns_read_position(repo: _FakeBookRepository) -> None:
     result = service(client, now=lambda: FIXED_NOW).sync(book_to_view(make_book(repo)))
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 1
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 1
 
 
 # ---  Semantic read-position restore (RPH-REST-3/5/7, RPH-ANC-6, RPH-LOG-1/3) --- #
@@ -3479,8 +3479,8 @@ def test_recapture_after_restore_keeps_title(
     result = service(client, now=lambda: FIXED_NOW).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.chapter_title == "Chapter 121"
+    assert result.capture is not None
+    assert result.capture.position.chapter_title == "Chapter 121"
 
 
 def test_restore_candidates_honour_the_packaged_count(repo: _FakeBookRepository) -> None:
@@ -4712,11 +4712,11 @@ def test_a_restored_position_survives_the_provider_losing_its_progression(
     envelope = json.loads(r1.fields["external_locator"])
     assert set(envelope) >= {"modified", "device", "locator"}
     assert envelope["locator"] == client.put_progressions[0][1]["locator"]
-    assert r1.read_position is not None
+    assert r1.capture is not None
 
     # Verify timestamps: restore stamp strictly earlier than capture
     # the capture is dated with the restore's own write time (RPH-REST-8)
-    assert envelope["modified"] <= r1.read_position.captured_at
+    assert envelope["modified"] <= r1.capture.position.captured_at
 
     # Persist what the plugin would store
     repo.update_fields(
@@ -4728,13 +4728,13 @@ def test_a_restored_position_survives_the_provider_losing_its_progression(
     )
     repo.add_read_position(
         book.book_id,
-        captured_at=r1.read_position.captured_at,
-        chapter_index=r1.read_position.chapter_index,
-        chapter_progress=r1.read_position.chapter_progress,
-        chapter_number=r1.read_position.chapter_number,
-        chapter_title=r1.read_position.chapter_title,
-        chapter_href=r1.read_position.chapter_href,
-        total_chapters=r1.read_position.total_chapters,
+        captured_at=r1.capture.position.captured_at,
+        chapter_index=r1.capture.position.chapter_index,
+        chapter_progress=r1.capture.position.chapter_progress,
+        chapter_number=r1.capture.position.chapter_number,
+        chapter_title=r1.capture.position.chapter_title,
+        chapter_href=r1.capture.position.chapter_href,
+        total_chapters=r1.capture.position.total_chapters,
     )
 
     # Provider loses its progression
@@ -4745,7 +4745,7 @@ def test_a_restored_position_survives_the_provider_losing_its_progression(
     book_refreshed = repo.get(book.book_id)
     assert book_refreshed is not None
     view = book_to_view(book_refreshed)
-    view = dataclasses.replace(view, read_position=r1.read_position)
+    view = dataclasses.replace(view, read_position=r1.capture.position)
 
     with caplog.at_level(logging.INFO):
         r2 = svc.sync(view)
@@ -6573,7 +6573,7 @@ def test_a_komga_sync_reports_the_semantic_position_the_migration_restores(
     komga_result = komga_service.sync(komga_view)
 
     assert komga_result.ok is True
-    read_position = komga_result.read_position
+    read_position = komga_result.capture.position
     assert read_position is not None
     assert read_position.chapter_index == 3
     assert read_position.chapter_progress == 0.5
@@ -6689,7 +6689,7 @@ def test_a_komga_sync_reports_the_semantic_position_the_migration_restores_after
         "type": "application/xhtml+xml",
         "locations": {"position": 4, "progression": 0.0, "totalProgression": 0.3},
     }
-    read_position = komga_result.read_position
+    read_position = komga_result.capture.position
     assert read_position is not None
     assert read_position.chapter_index == 1
     assert read_position.chapter_progress == 0.0
@@ -7647,7 +7647,7 @@ def test_a_changed_file_waits_for_komga_to_re_read_it(caplog: pytest.LogCaptureF
     assert result.ok is True
     assert client.scan_library_calls == ["LIB1"]
     assert 'Komga re-read "The Long Orbit" (item_id=KB1) after 3 poll(s)' in caplog.text
-    assert result.read_position is not None
+    assert result.capture is not None
 
 
 def test_a_changed_file_komga_never_re_reads_skips_read_position_work(
@@ -7694,7 +7694,7 @@ def test_a_changed_file_komga_never_re_reads_skips_read_position_work(
         result = service(client, scan_retry_max=2).sync(view, restore_target=target)
 
     assert result.ok is True
-    assert result.read_position is None
+    assert result.capture is None
     assert result.restore_attempted is False
     assert client.put_progressions == []
     assert (
@@ -7743,7 +7743,7 @@ def test_a_stale_table_without_a_nudge_is_skipped(caplog: pytest.LogCaptureFixtu
     assert result.ok is True
     assert client.scan_library_calls == []  # sizes match: no nudge, no wait
     assert result.fields["external_chapter_count"] == 0
-    assert result.read_position is None
+    assert result.capture is None
     assert (
         'Read-position capture, re-anchor and restore skipped for "The Long Orbit"' in caplog.text
     )
@@ -7814,9 +7814,9 @@ def test_capture_uses_the_chapter_tables_title(repo: _FakeBookRepository) -> Non
     result = service(client).sync(view)
 
     assert result.ok is True
-    assert result.read_position is not None
-    assert result.read_position.chapter_title == "Chapter Two"
-    assert result.read_position.chapter_key == "file0002.xhtml"
+    assert result.capture is not None
+    assert result.capture.position.chapter_title == "Chapter Two"
+    assert result.capture.position.chapter_key == "file0002.xhtml"
 
 
 def _capturing_view(repo: _FakeBookRepository) -> BookView:
@@ -7841,7 +7841,7 @@ _CAPTURED_PROGRESSION: dict[str, Any] = {
 
 @pytest.mark.pins("EXP-336")
 def test_a_capture_is_stamped_with_the_servers_progress_time(repo: _FakeBookRepository) -> None:
-    """Every capture site dates the position with Komga's own time of it (EXP-336)."""
+    """Every capture site dates the position with the move's own time (EXP-336, RPH-MOD-1)."""
     read = {"page": 2, "completed": False, "lastModified": "2026-06-12T11:58:55Z"}
     view = _capturing_view(repo)
 
@@ -7850,8 +7850,8 @@ def test_a_capture_is_stamped_with_the_servers_progress_time(repo: _FakeBookRepo
     client.series = {"metadata": MATCHING_SERIES_METADATA}
     client.progression_sequence = [{}, _CAPTURED_PROGRESSION]
     result = service(client, now=lambda: FIXED_NOW).sync(view)
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T11:58:55+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T11:57:00+00:00"
 
     client = FakeKomga()
     client.find_results = ["KB1"]
@@ -7859,19 +7859,19 @@ def test_a_capture_is_stamped_with_the_servers_progress_time(repo: _FakeBookRepo
     client.series = {"metadata": MATCHING_SERIES_METADATA}
     client.progression_sequence = [_CAPTURED_PROGRESSION]  # enrich takes no sync-start snapshot
     result = service(client, now=lambda: FIXED_NOW).enrich(view)
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T11:58:55+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T11:57:00+00:00"
 
     client = FakeKomga()
     client.book = komga_book(metadata=MATCHING_BOOK_METADATA, read=read)
     client.progression_sequence = [_CAPTURED_PROGRESSION]
     result = service(client, now=lambda: FIXED_NOW).refresh(view)
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T11:58:55+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T11:57:00+00:00"
 
 
 def test_the_newer_komga_stamp_dates_the_capture(repo: _FakeBookRepository) -> None:
-    """When the progression is newer than readProgress.lastModified, the progression dates it."""
+    """A progression stamped after Komga's receipt is capped at the receipt (RPH-MOD-1)."""
     client = FakeKomga()
     client.book = komga_book(
         metadata=MATCHING_BOOK_METADATA,
@@ -7885,8 +7885,8 @@ def test_the_newer_komga_stamp_dates_the_capture(repo: _FakeBookRepository) -> N
 
     result = service(client, now=lambda: FIXED_NOW).sync(_capturing_view(repo))
 
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T11:59:30+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T11:58:55+00:00"
 
 
 def test_a_komga_capture_with_no_stamp_or_a_future_one_is_dated_now(
@@ -7898,8 +7898,8 @@ def test_a_komga_capture_with_no_stamp_or_a_future_one_is_dated_now(
     client.series = {"metadata": MATCHING_SERIES_METADATA}
     client.progression_sequence = [{}, {**_CAPTURED_PROGRESSION, "modified": None}]
     result = service(client, now=lambda: FIXED_NOW).sync(_capturing_view(repo))
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T12:00:00+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T12:00:00+00:00"
 
     client = FakeKomga()
     client.book = komga_book(metadata=MATCHING_BOOK_METADATA)
@@ -7909,8 +7909,8 @@ def test_a_komga_capture_with_no_stamp_or_a_future_one_is_dated_now(
         {**_CAPTURED_PROGRESSION, "modified": "2026-06-12T13:00:00Z"},
     ]
     result = service(client, now=lambda: FIXED_NOW).sync(_capturing_view(repo))
-    assert result.read_position is not None
-    assert result.read_position.captured_at == "2026-06-12T12:00:00+00:00"
+    assert result.capture is not None
+    assert result.capture.position.captured_at == "2026-06-12T12:00:00+00:00"
 
 
 @pytest.mark.pins("EXP-351")
@@ -8080,8 +8080,8 @@ def test_capture_uses_the_fresh_completed_flag_in_both_directions() -> None:
 
     result_a = service(client_a).sync(view_a)
 
-    assert result_a.read_position is not None
-    assert result_a.read_position.chapter_index == 3
+    assert result_a.capture is not None
+    assert result_a.capture.position.chapter_index == 3
 
     # Stale-unfinished merged view; Komga's fresh record now says finished — the live
     # bookmark on chapter 1 is still captured verbatim, not forced to the last chapter.
@@ -8099,9 +8099,9 @@ def test_capture_uses_the_fresh_completed_flag_in_both_directions() -> None:
 
     result_b = service(client_b).sync(view_b)
 
-    assert result_b.read_position is not None
-    assert result_b.read_position.chapter_index == 1
-    assert result_b.read_position.chapter_progress == pytest.approx(0.1)
+    assert result_b.capture is not None
+    assert result_b.capture.position.chapter_index == 1
+    assert result_b.capture.position.chapter_progress == pytest.approx(0.1)
 
 
 def test_semantic_from_progression_is_gone() -> None:
@@ -9123,5 +9123,5 @@ def test_a_merged_book_with_one_basename_per_folder_is_anchored(
         result = service(client, now=lambda: FIXED_NOW).refresh(view)
 
     assert not [r for r in caplog.records if "does not describe the file on disk" in r.getMessage()]
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 3
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 3

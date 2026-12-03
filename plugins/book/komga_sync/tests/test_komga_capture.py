@@ -41,14 +41,17 @@ class _StoredKomga(FakeKomga):
     """A Komga that keeps one progression: every read returns it, every PUT replaces it."""
 
     def __init__(self, stored: dict[str, Any]) -> None:
+        """Hold *stored* as the book's bookmark."""
         super().__init__()
         self.stored = stored
 
     def get_progression(self, komga_book_id: str) -> dict[str, Any]:
+        """Return the stored progression."""
         self.get_progression_call_count += 1
         return self.stored
 
     def put_progression(self, komga_book_id: str, progression: dict[str, Any]) -> bool:
+        """Record the PUT and, when accepted, make it the stored progression."""
         ok = super().put_progression(komga_book_id, progression)
         if ok:
             self.stored = progression

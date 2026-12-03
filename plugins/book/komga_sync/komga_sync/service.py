@@ -63,12 +63,12 @@ semantic restore and the book read back as refresh reads it.
 
 The service reports Komga's own fresh finished flag on every sync/enrich, read from the
 record refreshed this call, never from the pre-sync merged view (``RPH-SRC-4``), and returns
-its capture as ``SyncResult.read_position`` for the plugin to place on
-``BookPatch.read_position``; it decides nothing about history, backward moves or local
+its capture as ``SyncResult.capture`` for the plugin to place on
+``BookPatch.capture`` on every call; it decides nothing about history, backward moves or local
 backups — the core owns all three (``RPH-ARCH-3``).
 
 The service makes no DB writes itself: every outcome above is returned as
-``SyncResult.fields`` (plus an optional ``SyncResult.read_position``) for the
+``SyncResult.fields`` (plus an optional ``SyncResult.capture``) for the
 caller to persist. Komga being disabled/unreachable is non-fatal: ``sync``
 returns an error result and the caller carries on. An open circuit breaker
 (``EXP-269``) answers a later call from memory instead of re-probing a server
@@ -89,7 +89,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -111,8 +111,9 @@ from ebookerr_sdk.providers.anchoring import (
     AnchorJoin,
     ReanchorOutcome,
     ServerHasNewerPositionError,
-    capture_position,
+    capture_bookmark,
     join_anchors,
+    moved_since,
     reanchor_bookmark,
     restore_to_target,
 )
@@ -124,6 +125,7 @@ from ebookerr_sdk.providers.scan_ledger import ScanLedger, file_changed_at
 from ebookerr_sdk.providers.urls import deep_link_base
 from ebookerr_sdk.spi import (
     BookView,
+    Capture,
     CircuitGuard,
     CircuitOpenError,
     ReadPosition,
@@ -147,6 +149,9 @@ _LIVE_MAX_PAGES = 5
 _EPOCH_MARKER = "1970-01-01T00:00:00+00:00"
 """The baseline of a library nobody has read in yet: every later reading change is newer."""
 
+_EBOOKERR_DEVICE_ID = "ebookerr"
+"""The device id ebookerr writes its progressions under (``place_bookmark``)."""
+
 _WRITE_STATUSES: Mapping[str, str] = {
     REANCHOR_WRITTEN: "written",
     REANCHOR_ALREADY: "already",
@@ -163,7 +168,7 @@ class SyncResult:
     """Outcome of one :meth:`KomgaService.sync` or :meth:`KomgaService.enrich` call.
 
     Carries no side effects itself — the caller (a provider plugin) wraps
-    ``fields``/``read_position`` into a ``BookPatch`` for the single apply path
+    ``fields``/``capture`` into a ``BookPatch`` for the single apply path
     to persist.
 
     Attributes:
@@ -175,8 +180,8 @@ class SyncResult:
         total_pages: Komga page count after the sync, or ``None``.
         fields: Column -> value mapping of outcome fields for the caller to
             persist (ids, timestamps, reading state, rating).
-        read_position: Semantic read position captured post-sync (``RPH-ARCH-3``),
-            or ``None`` when the progression was empty/unreliable.
+        capture: Komga's bookmark, freshly read this call (``RPH-ARCH-3``), or ``None`` when
+            the progression was empty/unreliable or the call never reached the book.
         metadata_pushed: Whether a metadata PATCH was sent to Komga during
             this sync; used internally for batch run summaries.
         reanchor_notice: A user-facing sentence when a restore or re-anchor placed the
@@ -214,7 +219,7 @@ class SyncResult:
     current_page: int | None = None
     total_pages: int | None = None
     fields: Mapping[str, Any] = field(default_factory=dict)
-    read_position: ReadPosition | None = None
+    capture: Capture | None = None
     metadata_pushed: bool = False
     reanchor_notice: str | None = None
     restore_attempted: bool = False
@@ -267,23 +272,20 @@ def _progress_stamp(row: Mapping[str, Any]) -> datetime | None:
 def _position_time(
     progression: Mapping[str, Any], komga_book: Mapping[str, Any], now: datetime
 ) -> str:
-    """When Komga says the reader was at this position (``RPH-MOD-1``), as UTC ISO-8601.
+    """The move's own time (``RPH-MOD-1``), as UTC ISO-8601.
 
-    The newer of the progression's ``modified`` and the book's ``readProgress.lastModified``,
-    never later than *now*; *now* when Komga gives neither.
+    The progression's ``modified`` — the writing device's own stamp, so an offline app's upload
+    keeps the time the reader really was there — but never after the book's
+    ``readProgress.lastModified`` (Komga's receipt) nor *now*; the receipt when the progression
+    carries no stamp, and *now* when neither parses.
     """
     read = komga_book.get("readProgress")
-    stamps = [
-        stamp
-        for stamp in (
-            parse_datetime(progression.get("modified")),
-            parse_datetime(read.get("lastModified")) if isinstance(read, Mapping) else None,
-        )
-        if stamp is not None
-    ]
-    if not stamps:
+    received = parse_datetime(read.get("lastModified")) if isinstance(read, Mapping) else None
+    moved = parse_datetime(progression.get("modified"))
+    stamps = [stamp for stamp in (moved or received, received, now) if stamp is not None]
+    if moved is None and received is None:
         return now.isoformat()
-    return min(max(stamps), now).astimezone(UTC).isoformat()
+    return min(stamps).astimezone(UTC).isoformat()
 
 
 _STAR_FULL = "★"  # U+2605 BLACK STAR
@@ -778,7 +780,7 @@ class KomgaService:
           re-anchor or repair the reader's position. Reading state is otherwise Komga's and is
           only read back.
         - Nothing here writes to the app's database: the caller persists ``SyncResult.fields``
-          and ``SyncResult.read_position``.
+          and ``SyncResult.capture``.
         - A book without a stored id is discovered by file path, then by title and author; a
           linked one is only checked, and re-linked when the stored id no longer names its own
           file. A scan is asked for only when the book cannot be found (and ``allow_scan`` is
@@ -891,6 +893,7 @@ class KomgaService:
         self._positions_cache: dict[str, list[dict[str, Any]]] = {}
         self._progression_cache: dict[str, dict[str, Any]] = {}
         self._written_progression: dict[str, dict[str, Any]] = {}
+        self._received: dict[str, str | None] = {}
 
     def _connection_ok(self) -> bool:
         """test_connection() with a 60s success cache (per service instance).
@@ -982,6 +985,7 @@ class KomgaService:
         provider_finished: bool,
         *,
         quiet: bool = False,
+        since: str | None = None,
     ) -> tuple[dict[str, Any], ReanchorOutcome]:
         """Deliver a pending semantic restore through the core anchoring orchestrator.
 
@@ -1013,13 +1017,16 @@ class KomgaService:
                 target the bookmark already stands at is not rewritten (``RPH-REST-5``).
             quiet: Passed to :func:`restore_to_target`: ``True`` logs its success lines at DEBUG — a
                 reading client writing through (``RDG-D4``).
+            since: The restore marker's ``set_at`` (``BookView.restore_since``), passed to
+                :func:`restore_to_target`: a bookmark someone else stored after it is left in
+                place and the outcome says ``moved_on`` (``RPH-ARCH-4``).
 
         Returns:
             A tuple of the fields to persist and the raw ``ReanchorOutcome``:
             ``({"external_locator": <JSON of the progression envelope just written —
             modified, device, locator>}, outcome)`` when the restore wrote a new envelope,
             or ``({}, outcome)`` when nothing was written — no chapter matched, Komga
-            rejected the write, or the bookmark already stood at the target.
+            rejected the write, the bookmark already stood at the target, or it moved after *since*.
         """
         outcome = restore_to_target(
             self,
@@ -1031,6 +1038,7 @@ class KomgaService:
             book_title=book.title,
             provider_name="Komga",
             quiet=quiet,
+            since=since,
         )
         if not outcome.written:
             return {}, outcome
@@ -1134,6 +1142,7 @@ class KomgaService:
         self._positions_cache.clear()
         self._progression_cache.clear()
         self._written_progression.clear()
+        self._received.clear()
 
         snapshot = (
             self._client.get_progression(book.external.item_id) if book.external.item_id else {}
@@ -1179,6 +1188,7 @@ class KomgaService:
         komga_book = self._client.get_book(komga_book_id)
         if komga_book is None:
             return SyncResult(False, "could not load the Komga book")
+        self._remember_received(komga_book_id, komga_book)
         series_id = komga_book.get("seriesId")
 
         stale = False
@@ -1286,11 +1296,20 @@ class KomgaService:
             # the raw-locator fast path below for this run; the raw path still covers ordinary
             # syncs where an analyze wiped a position mid-sync.
             restored, outcome = self._restore_semantic(
-                komga_book_id, book, restore_target, join, provider_finished=provider_finished
+                komga_book_id,
+                book,
+                restore_target,
+                join,
+                provider_finished=provider_finished,
+                since=book.restore_since,
             )
             fields.update(restored)
             restore_attempted = True
-            restore_landed = outcome.action in (REANCHOR_WRITTEN, REANCHOR_ALREADY)
+            # A bookmark the server moved after the marker was set is left in place: the marker
+            # is consumed (attempted) but nothing was delivered (RPH-ARCH-4).
+            restore_landed = (
+                outcome.action in (REANCHOR_WRITTEN, REANCHOR_ALREADY) and not outcome.moved_on
+            )
             reanchor_notice = outcome.notice
         else:
             outcome = reanchor_bookmark(
@@ -1360,19 +1379,16 @@ class KomgaService:
         )
 
         if stale:
-            read_position: ReadPosition | None = None
-            progression: dict[str, Any] = {}
+            capture: Capture | None = None
         else:
-            read_position, progression = self._semantic_position(
-                komga_book_id, refreshed, book, join
-            )
+            capture, _ = self._semantic_position(komga_book_id, refreshed, book, join)
         return SyncResult(
             True,
             "synced",
             current_page=read_back_fields["external_read_position"],
             total_pages=read_back_fields["external_read_total"],
             fields=fields,
-            read_position=read_position,
+            capture=capture,
             metadata_pushed=metadata_pushed,
             reanchor_notice=reanchor_notice,
             restore_attempted=restore_attempted,
@@ -1684,6 +1700,7 @@ class KomgaService:
         self._positions_cache.clear()
         self._progression_cache.clear()
         self._written_progression.clear()
+        self._received.clear()
 
         komga_book_id = self._find_by_path(book.output_filename)
         by_path = komga_book_id is not None
@@ -1721,8 +1738,8 @@ class KomgaService:
         fields["external_library_id"] = self._library_id
         fields["external_synced_at"] = self._now()
         join = self._build_join(book, komga_book_id)
-        read_position, _ = self._semantic_position(komga_book_id, komga_book, book, join)
-        return SyncResult(True, "enriched", fields=fields, read_position=read_position)
+        capture, _ = self._semantic_position(komga_book_id, komga_book, book, join)
+        return SyncResult(True, "enriched", fields=fields, capture=capture)
 
     def read_state_changes(self, marker: str | None) -> ReadStateChanges:
         """Report the books whose reading state changed since *marker* (``LIB-D14``).
@@ -1803,12 +1820,13 @@ class KomgaService:
         self._positions_cache.clear()
         self._progression_cache.clear()
         self._written_progression.clear()
+        self._received.clear()
         komga_book = self._client.get_book(item_id)
         if komga_book is None:
             return SyncResult(False, "not found", not_found=True)
         fields = self._read_back(book, komga_book)
         join = self._build_join(book, item_id)
-        read_position, _ = self._semantic_position(item_id, komga_book, book, join)
+        capture, _ = self._semantic_position(item_id, komga_book, book, join)
         logger.debug(
             'Komga refresh of "%s" (item_id=%s): position %s, completed %s',
             book.title,
@@ -1816,9 +1834,11 @@ class KomgaService:
             fields["external_read_position"],
             fields["external_read_completed"],
         )
-        return SyncResult(True, "refreshed", fields=fields, read_position=read_position)
+        return SyncResult(True, "refreshed", fields=fields, capture=capture)
 
-    def write_position(self, book: BookView, target: ReadPosition) -> tuple[str, SyncResult | None]:
+    def write_position(
+        self, book: BookView, target: ReadPosition, *, expected: str | None = None
+    ) -> tuple[str, SyncResult | None]:
         """Put Komga's reading position at *target*, then read the book back (``RDG-D4``).
 
         The write-through of one of ebookerr's reading clients. It uses the stored Komga id
@@ -1831,13 +1851,17 @@ class KomgaService:
         Args:
             book: A book linked to Komga (``external.item_id`` set).
             target: Where the reader is, in the book's current chapter table.
+            expected: The Komga stamp (``external_progress_modified``) ebookerr last read, or
+                ``None`` to write over whatever Komga holds. The write is refused while the
+                bookmark was stored after it by anyone but ebookerr.
 
         Returns:
-            The status (one of ``READ_STATE_WRITE_STATUSES``) and, for ``written`` or
-            ``already``, the read-back — after a write its ``fields`` also carry
-            ``external_locator``, the progression envelope just written; ``None`` otherwise.
-            ``rejected`` without a stored id or when Komga no longer has it; ``stale`` when
-            Komga's chapter table does not describe the file on disk.
+            The status (one of ``READ_STATE_WRITE_STATUSES``) and, for ``written``, ``already``
+            or ``newer``, the read-back — its ``capture`` is Komga's bookmark, and after a
+            write its ``fields`` also carry ``external_locator``, the progression envelope just
+            written; ``None`` otherwise. ``newer`` also when Komga's own conflict answer refused
+            the stamp. ``rejected`` without a stored id or when Komga no longer has it;
+            ``stale`` when Komga's chapter table does not describe the file on disk.
 
         Raises:
             ProviderUnreachable: Komga is not configured, did not answer its probe, or its
@@ -1856,31 +1880,46 @@ class KomgaService:
                 with self._guard():
                     if not self._connection_ok():
                         raise ProviderUnreachable("connection probe failed")
-                    status, result = self._write_reachable(book, item_id, target)
+                    status, result = self._write_reachable(book, item_id, target, expected)
             except CircuitOpenError as exc:
                 raise ProviderUnreachable("circuit open") from exc
         logger.debug('Komga write-through for "%s": %s', book.title, status)
         return status, result
 
     def _write_reachable(
-        self, book: BookView, item_id: str, target: ReadPosition
+        self, book: BookView, item_id: str, target: ReadPosition, expected: str | None
     ) -> tuple[str, SyncResult | None]:
         """The write-through once Komga answered its probe (see :meth:`write_position`)."""
         self._positions_cache.clear()
         self._progression_cache.clear()
         self._written_progression.clear()
+        self._received.clear()
         komga_book = self._client.get_book(item_id)
         if komga_book is None:
             return "rejected", None
+        self._remember_received(item_id, komga_book)
         join = self._build_join(book, item_id)
         if not join.consistent:
             return "stale", None
         provider_finished = bool((komga_book.get("readProgress") or {}).get("completed"))
-        restored, outcome = self._restore_semantic(
-            item_id, book, target, join, provider_finished=provider_finished, quiet=True
-        )
-        status = _WRITE_STATUSES[outcome.action]
-        if status not in ("written", "already"):
+        # One read of the bookmark serves the "moved since" check, the compare-first check and
+        # place_bookmark's clock floor.
+        self._progression_cache[item_id] = self._client.get_progression(item_id)
+        restored: dict[str, Any] = {}
+        if moved_since(self.read_bookmark(item_id), expected):
+            logger.debug(
+                'Komga write-through for "%s" refused: the bookmark moved after the expected '
+                "stamp %s",
+                book.title,
+                expected,
+            )
+            status = "newer"
+        else:
+            restored, outcome = self._restore_semantic(
+                item_id, book, target, join, provider_finished=provider_finished, quiet=True
+            )
+            status = _WRITE_STATUSES[outcome.action]
+        if status not in ("written", "already", "newer"):
             return status, None
         read_back = self._refresh_reachable(book, item_id)
         if not read_back.ok:
@@ -2479,7 +2518,10 @@ class KomgaService:
         when Komga's progression carries no locator href at all. A bookmark whose
         ``ref`` the current anchor list no longer contains is a *dead* bookmark and
         is returned normally. ``covers`` is the progress range a write would put on
-        the same position (``RPH-SRC-5``).
+        the same position (``RPH-SRC-5``); ``moved_at`` is Komga's own stamp of storing it
+        (``readProgress.lastModified`` of the book, the stamp reported as
+        ``external_progress_modified``); ``device_id`` / ``device_name`` come from the
+        progression's ``device`` and ``by_ebookerr`` says it is ebookerr's own write.
 
         Args:
             item_id: The Komga book id.
@@ -2490,6 +2532,10 @@ class KomgaService:
         progression = self._progression_cache.get(item_id)
         if progression is None:
             progression = self._client.get_progression(item_id)
+        device = progression.get("device")
+        device = device if isinstance(device, Mapping) else {}
+        device_id = device.get("id")
+        device_name = device.get("name")
         locator = progression.get("locator") or {}
         href = locator.get("href")
         if not isinstance(href, str) or not href:
@@ -2497,6 +2543,7 @@ class KomgaService:
         locations = locator.get("locations") or {}
         title = locator.get("title")
         progress = float(locations.get("progression") or 0.0)
+        moved_at = self._received.get(item_id)
         return ProviderBookmark(
             ref=href,
             title=title if isinstance(title, str) and title else None,
@@ -2506,7 +2553,25 @@ class KomgaService:
                 [loc for loc in self._positions_for(item_id) if loc.get("href") == href],
                 progress,
             ),
+            moved_at=moved_at,
+            device_id=device_id if isinstance(device_id, str) and device_id else None,
+            device_name=device_name if isinstance(device_name, str) and device_name else None,
+            by_ebookerr=device_id == _EBOOKERR_DEVICE_ID,
         )
+
+    def _remember_received(self, item_id: str, komga_book: Mapping[str, Any]) -> None:
+        """Remember Komga's own stamp of storing *item_id*'s bookmark, for :meth:`read_bookmark`.
+
+        The book's ``readProgress.lastModified`` — the stamp the plugin reports as
+        ``external_progress_modified`` — taken from a record already fetched this call, so a
+        bookmark read costs no request of its own.
+
+        Args:
+            item_id: The Komga book id.
+            komga_book: The Komga book record freshly read this call.
+        """
+        stamp = _progress_stamp(komga_book)
+        self._received[item_id] = stamp.astimezone(UTC).isoformat() if stamp is not None else None
 
     def place_bookmark(
         self, item_id: str, anchor: ProviderAnchor, bookmark: ProviderBookmark
@@ -2543,8 +2608,8 @@ class KomgaService:
         else:
             locator = {k: v for k, v in chosen.items() if k != "title"}
         payload = {
-            "modified": self._now().isoformat(),
-            "device": {"id": "ebookerr", "name": "ebookerr"},
+            "modified": self._write_stamp(item_id),
+            "device": {"id": _EBOOKERR_DEVICE_ID, "name": "ebookerr"},
             "locator": locator,
         }
         logger.debug("Chosen Komga locator for restore: %s", locator)
@@ -2552,6 +2617,25 @@ class KomgaService:
             return False
         self._written_progression[item_id] = payload
         return True
+
+    def _write_stamp(self, item_id: str) -> str:
+        """The ``modified`` a progression written now carries, as UTC ISO-8601.
+
+        Komga answers 409 to a stamp that is not newer than the one it holds, so a device clock
+        ahead of ebookerr's must not lock ebookerr out: the stamp is now, or one millisecond
+        past the stored progression's ``modified`` when that is not behind it.
+
+        Args:
+            item_id: The Komga book id; its progression as read this call sets the floor.
+
+        Returns:
+            The stamp for the payload.
+        """
+        stamp = self._now()
+        stored = parse_datetime((self._progression_cache.get(item_id) or {}).get("modified"))
+        if stored is not None:
+            stamp = max(stamp, stored + timedelta(milliseconds=1))
+        return stamp.astimezone(UTC).isoformat()
 
     def _epub_path_for(self, book: BookView | None) -> Path | None:
         """The book's EPUB in the library, or ``None`` when either half is unknown.
@@ -2575,19 +2659,21 @@ class KomgaService:
         komga_book: dict[str, Any],
         book: BookView | None,
         join: AnchorJoin,
-    ) -> tuple[ReadPosition | None, dict[str, Any]]:
-        """Capture semantic read position from Komga progression and positions.
+    ) -> tuple[Capture | None, dict[str, Any]]:
+        """Capture Komga's bookmark as one read-position event (``RPH-ARCH-3``).
 
-        Returns the semantic position and the raw progression dict, with device/modified
-        info preserved for attribution. Refreshes ``_progression_cache`` with this fetch: on
+        Returns the :class:`~ebookerr_sdk.spi.Capture` — the place, the range Komga stores for
+        it, the device Komga names and whether the move was ebookerr's own write — and the raw
+        progression dict. Nothing is compared with the stored position: the core decides.
+        Refreshes ``_progression_cache`` with this fetch: on
         a first link, the pre-discovery snapshot cached at the top of ``_sync_reachable`` is
         an unconditional ``{}`` (there is no id to query yet), and leaving it in place would
         make :meth:`read_bookmark`'s cache lookup see a permanently-empty bookmark instead of
         Komga's real one.
 
-        The capture is dated with Komga's own time of the position (``_position_time``).
+        The capture is dated with the move's own time (``_position_time``).
 
-        Passes ``komga_book``'s own ``readProgress.completed`` as ``capture_position``'s
+        Passes ``komga_book``'s own ``readProgress.completed`` as ``capture_bookmark``'s
         ``provider_finished`` (``RPH-SRC-4``): the caller passes the just-refreshed record,
         never the pre-sync ``book`` view, so a book Komga reports complete on this very sync
         is captured as finished immediately, and a finished book that later grows a chapter
@@ -2598,21 +2684,21 @@ class KomgaService:
             komga_book: The current Komga book metadata dict, freshly read this sync.
             book: The merged book view, or ``None``.
             join: The anchor join, already computed from the provider's anchors and the
-                book's chapter table (``CHC-D12``); ``capture_position`` fails closed on its
+                book's chapter table (``CHC-D12``); ``capture_bookmark`` fails closed on its
                 own when this join is inconsistent.
 
         Returns:
-            A tuple of (ReadPosition or None, raw progression dict).
+            A tuple of (``Capture`` or ``None``, raw progression dict).
         """
         progression = self._client.get_progression(komga_book_id)
         self._progression_cache[komga_book_id] = progression
+        self._remember_received(komga_book_id, komga_book)
         provider_finished = bool((komga_book.get("readProgress") or {}).get("completed"))
         result = (
-            capture_position(
+            capture_bookmark(
                 self,
                 komga_book_id,
                 join=join,
-                stored=book.read_position,
                 captured_at=_position_time(progression, komga_book, self._now()),
                 provider_name="Komga",
                 book_title=book.title,
@@ -2628,7 +2714,7 @@ class KomgaService:
                 'Komga progression for "%s": href=%s, progression=%.3f, device=%s/%s, modified=%s',
                 komga_book.get("title"),
                 (progression.get("locator") or {}).get("href"),
-                result.chapter_progress,
+                result.position.chapter_progress,
                 device.get("id"),
                 device.get("name"),
                 progression.get("modified"),

@@ -76,8 +76,8 @@ def test_a_target_is_written_and_read_back() -> None:
     assert result.fields["external_progress_modified"] == "2026-09-28T18:50:49+00:00"
     envelope = json.loads(result.fields["external_locator"])
     assert envelope["locator"]["href"] == "OEBPS/file0002.xhtml"
-    assert result.read_position is not None
-    assert result.read_position.chapter_index == 2
+    assert result.capture is not None
+    assert result.capture.position.chapter_index == 2
 
 
 def test_the_restore_success_line_is_quiet(caplog: pytest.LogCaptureFixture) -> None:
@@ -178,12 +178,16 @@ def test_komga_refusing_the_write_is_rejected() -> None:
 
 
 def test_komga_holding_a_newer_position_reports_newer() -> None:
-    """Komga already holds a newer position: the write-through reports newer, with no read-back."""
+    """Komga's own 409 reports newer, with the read-back of the bookmark it holds."""
     client = FakeKomga()
     client.book = komga_book(pages=14, read=_READ)
     client.put_progression_conflict = True
 
-    assert service(client).write_position(_view(), _TARGET) == ("newer", None)
+    status, result = service(client).write_position(_view(), _TARGET)
+
+    assert status == "newer"
+    assert result is not None
+    assert result.fields["external_read_position"] == 5
 
 
 def test_a_vanished_komga_book_is_rejected() -> None:

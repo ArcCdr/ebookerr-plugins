@@ -3,7 +3,7 @@
 Depends on the SPI alone (``EDIT-FR-14``): no data-layer repository or app-settings
 injection. Thin adapter that calls ``KomgaService.sync``/``enrich`` for each book.
 The service makes no DB writes itself; this plugin wraps its ``SyncResult.fields``/
-``read_position`` into ``BookPatch`` objects for the core's single apply path to
+``capture`` into ``BookPatch`` objects for the core's single apply path to
 persist. A pending ``restore_target`` is consumed only when the call actually attempted the
 provider write (:func:`~ebookerr_sdk.providers.restore_marker.restore_marker_patch`, ``EXP-155``); a
 read-only ``enrich`` leaves it pending for the next sync.
@@ -372,11 +372,11 @@ def _sync_book(
         )
     # Record the provider link attempt outcome.
     _apply_link_attempt(ctx, view, result, fields)
-    if fields or result.read_position is not None:
+    if fields or result.capture is not None:
         return BookPatch(
             book_id=view.book_id,
             fields=fields,
-            read_position=result.read_position,
+            capture=result.capture,
             relinked=result.relinked,
         )
     return None
@@ -397,8 +397,8 @@ class KomgaSyncPlugin:
     built from the connection settings. The service returns ``SyncResult`` objects; the
     plugin translates these into ``BookPatch`` objects for the core to persist: for
     ``enrich`` the result's fields (with the restore-marker and link-attempt fields) and
-    ``read_position``, for the read-state hooks only ``READ_STATE_FIELDS`` and
-    ``read_position``. The plugin makes no DB writes itself.
+    ``capture``, for the read-state hooks only ``READ_STATE_FIELDS`` and
+    ``capture``. The plugin makes no DB writes itself.
 
     Lifecycle and invariants:
         One ``KomgaService`` is built per ``enrich`` call; settings are read fresh each
@@ -572,7 +572,7 @@ class KomgaSyncPlugin:
 
         Uses each book's stored Komga id only (:meth:`KomgaService.refresh`): no discovery,
         push, scan, progression write or restore. Each answered book yields a patch carrying
-        only ``READ_STATE_FIELDS`` and its captured ``read_position``; a book Komga no longer
+        only ``READ_STATE_FIELDS`` and its ``capture``; a book Komga no longer
         has is skipped at DEBUG, for the full sync to relink.
 
         Args:
@@ -609,7 +609,7 @@ class KomgaSyncPlugin:
                         for key, value in result.fields.items()
                         if key in READ_STATE_FIELDS
                     },
-                    read_position=result.read_position,
+                    capture=result.capture,
                 )
             )
         ctx.logger.debug(
@@ -618,28 +618,36 @@ class KomgaSyncPlugin:
         return patches
 
     def write_read_state(
-        self, book: BookView, position: ReadPosition, ctx: PluginContext
+        self,
+        book: BookView,
+        position: ReadPosition,
+        ctx: PluginContext,
+        *,
+        expected: str | None = None,
     ) -> ReadStateWrite:
         """Write a reading position through to Komga, then read it back (``RDG-D4``).
 
         One short call by the stored Komga id (:meth:`KomgaService.write_position`): no
         discovery, metadata push, scan or restore-marker handling. Settings are read fresh.
-        A ``written`` or ``already`` answer carries the read-back as a patch holding only
-        ``READ_STATE_FIELDS`` and the captured ``read_position``.
+        A bookmark stored after ``expected`` by anyone but ebookerr is left alone and answered
+        ``newer``. A ``written``, ``already`` or ``newer`` answer carries the read-back as a
+        patch holding only ``READ_STATE_FIELDS`` and the ``capture`` of Komga's bookmark.
 
         Args:
             book: The linked book (``external.item_id`` set).
             position: Where the reader is, in the book's current chapter table.
             ctx: Plugin invocation context (settings, logger).
+            expected: The Komga stamp ebookerr last read (``external_progress_modified``), or
+                ``None`` to write over whatever Komga holds.
 
         Returns:
-            The outcome and, for ``written`` or ``already``, the read-back.
+            The outcome and, for ``written``, ``already`` or ``newer``, the read-back.
 
         Raises:
             ProviderUnreachable: Komga did not answer, or its breaker is open.
         """
         service = _build_service(ctx)
-        status, result = service.write_position(book, position)
+        status, result = service.write_position(book, position, expected=expected)
         if result is None:
             return ReadStateWrite(status=status)
         return ReadStateWrite(
@@ -647,6 +655,6 @@ class KomgaSyncPlugin:
             patch=BookPatch(
                 book_id=book.book_id,
                 fields={k: v for k, v in result.fields.items() if k in READ_STATE_FIELDS},
-                read_position=result.read_position,
+                capture=result.capture,
             ),
         )

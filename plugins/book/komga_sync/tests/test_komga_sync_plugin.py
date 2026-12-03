@@ -1169,12 +1169,14 @@ class TestRestorePassthroughAndMarkerConsume:
         assert "read_position_restore" not in patches[0].fields
 
     def test_patch_carries_read_position(self) -> None:
-        """Patch includes read_position from SyncResult even if fields is empty."""
+        """Patch includes the capture from SyncResult even if fields is empty."""
 
-        read_position = api.ReadPosition(
-            captured_at="2026-01-01T00:00:00+00:00",
-            chapter_index=1,
-            chapter_progress=0.5,
+        capture = api.Capture(
+            position=api.ReadPosition(
+                captured_at="2026-01-01T00:00:00+00:00",
+                chapter_index=1,
+                chapter_progress=0.5,
+            )
         )
 
         ctx = _FakeCtx(
@@ -1201,13 +1203,13 @@ class TestRestorePassthroughAndMarkerConsume:
                     True,
                     "synced",
                     fields={},
-                    read_position=read_position,
+                    capture=capture,
                 )
 
             def enrich(self, book: api.BookView) -> Any:
                 from komga_sync.service import SyncResult
 
-                return SyncResult(True, "enriched", fields={}, read_position=read_position)
+                return SyncResult(True, "enriched", fields={}, capture=capture)
 
             def delete_remote_book(self, external_item_id: str) -> None:
                 pass
@@ -1232,9 +1234,9 @@ class TestRestorePassthroughAndMarkerConsume:
 
         assert len(patches) == 1
         assert patches[0].book_id == "b1"
-        assert patches[0].read_position is not None
-        assert patches[0].read_position.chapter_index == 1
-        assert patches[0].read_position.chapter_progress == 0.5
+        assert patches[0].capture is not None
+        assert patches[0].capture.position.chapter_index == 1
+        assert patches[0].capture.position.chapter_progress == 0.5
 
     def test_enrich_does_not_consume_the_restore_marker(self, caplog: Any) -> None:
         """A read-only BOOK_IMPORTED enrich never consumes a pending restore marker (EXP-155).
@@ -2776,9 +2778,13 @@ class _WriteStub:
         self.result = result
         self.error = error
         self.calls: list[tuple[api.BookView, api.ReadPosition]] = []
+        self.expected: list[str | None] = []
 
-    def write_position(self, book: api.BookView, target: api.ReadPosition) -> Any:
+    def write_position(
+        self, book: api.BookView, target: api.ReadPosition, *, expected: str | None = None
+    ) -> Any:
         self.calls.append((book, target))
+        self.expected.append(expected)
         if self.error is not None:
             raise self.error
         return self.status, self.result
@@ -2813,10 +2819,12 @@ class TestReadStateWrite:
                 "external_progress_modified": "2026-10-03T12:00:01+00:00",
                 "external_item_id": "KB1",
             },
-            read_position=api.ReadPosition(
-                captured_at="2026-10-03T12:00:01+00:00",
-                chapter_index=3,
-                chapter_progress=0.5,
+            capture=api.Capture(
+                position=api.ReadPosition(
+                    captured_at="2026-10-03T12:00:01+00:00",
+                    chapter_index=3,
+                    chapter_progress=0.5,
+                )
             ),
         )
         stub = _WriteStub("written", read_back)
@@ -2824,7 +2832,9 @@ class TestReadStateWrite:
         view = sdk_make_book_view(book_id="b1", external=api.ExternalLink(item_id="KB1"))
 
         with mock.patch.object(komga_sync, "_build_service", return_value=stub):
-            write = KomgaSyncPlugin().write_read_state(view, _WRITE_TARGET, ctx)
+            write = KomgaSyncPlugin().write_read_state(
+                view, _WRITE_TARGET, ctx, expected="2026-10-03T12:00:00+00:00"
+            )
 
         assert write.status == "written"
         assert write.patch is not None
@@ -2834,9 +2844,10 @@ class TestReadStateWrite:
             "external_locator": '{"locator": {"href": "c3.xhtml"}}',
             "external_progress_modified": "2026-10-03T12:00:01+00:00",
         }
-        assert write.patch.read_position is not None
-        assert write.patch.read_position.chapter_index == 3
+        assert write.patch.capture is not None
+        assert write.patch.capture.position.chapter_index == 3
         assert stub.calls == [(view, _WRITE_TARGET)]
+        assert stub.expected == ["2026-10-03T12:00:00+00:00"]
 
     def test_an_answer_without_a_read_back_has_no_patch(self) -> None:
         """unmatched (and every answer without a read-back) carries no patch."""
@@ -2891,10 +2902,12 @@ class TestReadStateWrite:
                     "external_progress_modified": "2026-09-28T18:50:49+00:00",
                     "external_item_id": "KB1",
                 },
-                read_position=api.ReadPosition(
-                    captured_at="2026-09-28T18:50:49+00:00",
-                    chapter_index=2,
-                    chapter_progress=0.5,
+                capture=api.Capture(
+                    position=api.ReadPosition(
+                        captured_at="2026-09-28T18:50:49+00:00",
+                        chapter_index=2,
+                        chapter_progress=0.5,
+                    )
                 ),
             )
         )
@@ -2912,9 +2925,9 @@ class TestReadStateWrite:
         # These should be in fields
         assert patch.fields["external_read_position"] == 5
         assert patch.fields["external_progress_modified"] == "2026-09-28T18:50:49+00:00"
-        # Check read_position is preserved
-        assert patch.read_position is not None
-        assert patch.read_position.chapter_index == 2
+        # Check the capture is preserved
+        assert patch.capture is not None
+        assert patch.capture.position.chapter_index == 2
 
     def test_refresh_read_state_skips_a_book_komga_no_longer_has(self) -> None:
         """refresh_read_state skips books with not_found=True."""
