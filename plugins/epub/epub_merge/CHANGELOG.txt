@@ -1,3 +1,6 @@
+== 2.8.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 2.7.0 ==
 Changing the book to keep in the merge dialog now moves its lock at once: the kept book is ticked and marked Kept, and the book you kept before can be unticked. The dialog counts only the books to merge, and its button says how many. A book titled like the story whose first chapter has no number is now taken as part 1, so it is the book kept and the merged title's range starts at 1. A merged title's range ends at the last chapter of a range such as 441-450. The message after a merge names the kept book as a link to it. Needs ebookerr 2.24.18 or later.
 
