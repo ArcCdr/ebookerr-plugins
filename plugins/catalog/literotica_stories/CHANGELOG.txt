@@ -1,3 +1,6 @@
+== 2.7.0 ==
+Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
+
 == 2.6.0 ==
 Searches pass Literotica's browser check through the challenge solver set in Settings → General. Needs ebookerr 2.27.0 or later.
 

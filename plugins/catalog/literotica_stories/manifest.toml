@@ -1,6 +1,6 @@
 id = "literotica_stories"
 name = "Literotica search"
-version = "2.6.0"
+version = "2.7.0"
 type = "catalog"
 spi_version = "4.0"
 entrypoint = "entrypoint.py"
