@@ -342,7 +342,7 @@ class KavitaService:
     ``scan_requests`` (the ledger of scans already asked for), and ``sleep``, ``now`` and
     ``monotonic`` are the injectable time functions tests replace. The class owns no HTTP of its
     own: every request goes through the injected client, and the SDK's anchoring primitives
-    (``join_anchors``, ``reanchor_bookmark``, ``restore_to_target``, ``capture_position``) decide
+    (``join_anchors``, ``reanchor_bookmark``, ``restore_to_target``, ``capture_bookmark``) decide
     where a reader belongs.
 
     Lifecycle and invariants:
@@ -936,7 +936,7 @@ class KavitaService:
         # of Kavita's anchors is which of the book's own chapters.
         join = self._build_join(book, ref.chapter_id)
         # An empty anchor list is "nothing to check this run", not "stale" — reanchor_bookmark
-        # and capture_position each already have their own not-applicable/no-anchors branch for
+        # and capture_bookmark each already have their own not-applicable/no-anchors branch for
         # it (their own ladders' earlier step), so only a genuinely inconsistent non-empty join
         # skips read-position work here.
         stale = stale or (bool(join.anchors) and not join.consistent)

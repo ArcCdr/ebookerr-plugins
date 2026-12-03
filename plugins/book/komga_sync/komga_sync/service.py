@@ -764,7 +764,7 @@ class KomgaService:
     ``now`` and ``monotonic`` are the injectable time functions tests replace. The class owns no
     HTTP of its own: every request goes through the injected client, the SDK's anchoring
     primitives (``join_anchors``, ``reanchor_bookmark``, ``restore_to_target``,
-    ``capture_position``) decide where a reader belongs, and the module-level ``_book_patch`` and
+    ``capture_bookmark``) decide where a reader belongs, and the module-level ``_book_patch`` and
     ``_series_patch`` decide what is pushed.
 
     Lifecycle and invariants:
@@ -1255,7 +1255,7 @@ class KomgaService:
         # which of Komga's anchors is which of the book's own chapters.
         join = self._build_join(book, komga_book_id)
         # An empty anchor list is "nothing to check this run", not "stale" — reanchor_bookmark
-        # and capture_position each already have their own not-applicable/no-anchors branch for
+        # and capture_bookmark each already have their own not-applicable/no-anchors branch for
         # it (their own ladders' earlier step), so only a genuinely inconsistent non-empty join
         # skips read-position work here.
         stale = stale or (bool(join.anchors) and not join.consistent)

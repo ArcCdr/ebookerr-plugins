@@ -4566,11 +4566,11 @@ def test_sync_summary_counts_a_failure(
 def test_capture_debug_line_names_device_and_modified(
     repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """DEBUG log line names device id/name; the anchor count now logs via capture_position.
+    """DEBUG log line names device id/name; the anchor count now logs via capture_bookmark.
 
     ``eb207530`` (2.18.26, ``RPH-ANC-1``) dropped the Komga-only ``positions=%d`` segment from
     this line: the anchor count is no longer computed here at all, since capture now goes
-    through the shared, provider-agnostic ``capture_position``, which already logs its own
+    through the shared, provider-agnostic ``capture_bookmark``, which already logs its own
     anchor and TOC-title counts (``read_position_anchoring.py``) — restating it here would be
     a second, redundant count kept in sync by hand.
     """
@@ -4614,13 +4614,13 @@ def test_capture_debug_line_names_device_and_modified(
     msg = debug_logs[0].message
     assert "device=komic-ios/Komic" in msg
 
-    # The anchor count moved to capture_position's own INFO-level log line (RPH-ANC-1).
+    # The anchor count moved to capture_bookmark's own INFO-level log line (RPH-ANC-1).
     capture_logs = [
         r.message
         for r in caplog.records
         if r.name == "ebookerr_sdk.providers.anchoring" and "Captured the" in r.message
     ]
-    assert capture_logs, f"Expected capture_position's own summary log, got: {komga_msgs}"
+    assert capture_logs, f"Expected capture_bookmark's own summary log, got: {komga_msgs}"
     assert "anchor(s)" in capture_logs[0]
 
 

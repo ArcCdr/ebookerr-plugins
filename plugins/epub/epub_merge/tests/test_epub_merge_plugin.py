@@ -740,8 +740,8 @@ def test_a_merge_returns_no_read_position_patches(
 
     # Verify exactly 2 patches: survivor and one delete
     assert len(patches) == 2
-    # No read_position patches should exist
-    assert all(p.read_position is None for p in patches)
+    # No capture patches should exist
+    assert all(p.capture is None for p in patches)
     # First patch is survivor
     assert patches[0].book_id == "b1"
     assert patches[0].delete is False

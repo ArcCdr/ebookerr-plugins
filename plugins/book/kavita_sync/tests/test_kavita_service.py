@@ -1013,7 +1013,7 @@ def test_a_position_at_the_last_page_captures_the_last_chapter_position(
 
     assert result.ok is True
     # Position at page 60 lands in chapter 5 (starts at page 50).
-    # The capture_position core does not auto-complete when page >= total;
+    # The capture_bookmark core does not auto-complete when page >= total;
     # only explicit provider/DB signals set completed=True.
     # Because prev was at chapter 30 and new is at chapter 5, a backward-move
     # warning is expected (the position regressed when it should not have).
@@ -3358,7 +3358,7 @@ def test_capture_logs_under_the_kavita_provider_name(
         result = service(client, library_folder=library_folder).sync(view)
 
     assert result.ok is True
-    # The core's capture_position logs with "Captured the Kavita read position"
+    # The core's capture_bookmark logs with "Captured the Kavita read position"
     assert "Captured the Kavita read position" in caplog.text
 
 
