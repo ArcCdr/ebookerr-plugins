@@ -31,7 +31,7 @@ def test_the_synopsis_shares_a_turn_with_text_work_on_its_model() -> None:
     """Verify the text stage names its model for turn-sharing (GEN-D30)."""
     m = LlmSynopsisPlugin.manifest
     assert m.affinity == (("", ("base_url", "model")),)
-    assert m.spi_version == "3.12"
+    assert m.spi_version == "4.0"
 
 
 def test_trigger() -> None:

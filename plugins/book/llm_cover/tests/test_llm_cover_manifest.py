@@ -34,7 +34,7 @@ def test_the_image_prompt_shares_a_turn_with_text_work_on_its_model() -> None:
     m = LlmCoverPlugin.manifest
     assert m.affinity == (("", ("base_url", "model")),)
     assert [s for s, _ in m.affinity] == [""]
-    assert m.spi_version == "3.12"
+    assert m.spi_version == "4.0"
 
 
 def test_the_model_fields_list_their_choices() -> None:

@@ -19,7 +19,7 @@ def test_the_manifest_declares_the_converter_role() -> None:
     manifest = PdfDownloadSourcePlugin.manifest
     assert manifest.roles.converter is True
     assert manifest.formats == ("pdf",)
-    assert manifest.spi_version == "3.14"
+    assert manifest.spi_version == "4.0"
     assert manifest.defer_to_listing == ("title", "author", "author_url")
     assert isinstance(PdfDownloadSourcePlugin(), Converting)
 
