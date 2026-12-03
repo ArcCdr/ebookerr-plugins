@@ -1,3 +1,6 @@
+== 1.15.0 ==
+Says which device moved your place, recognises ebookerr's own writes, writes your place only over a place it has already read, and keeps the time a Komga app read offline. Needs ebookerr 2.29.0 or later.
+
 == 1.14.0 ==
 The Library id setting lists your Komga libraries by name. Needs ebookerr 2.26.1 or later.
 
