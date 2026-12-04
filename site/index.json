@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-04T11:40:50Z",
+  "generated_at": "2026-12-04T11:41:32Z",
   "plugins": [
     {
       "id": "docx_download_source",
@@ -616,6 +616,28 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "2.8.0",
+          "published_at": "2026-12-04T11:41:00Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/epub_merge-2.8.0/epub_merge-2.8.0.zip",
+          "sha256": "3b2a9935b33b64b45bed1065808f23d10f1e6257bbffd1a1d4ffdb8476b0145b",
+          "size": 55642,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": true,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "merge_proposals"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "2.7.0",
           "published_at": "2026-10-20T12:41:56Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/epub_merge-2.7.0/epub_merge-2.7.0.zip",
@@ -807,7 +829,7 @@
       "releases": [
         {
           "version": "2.1.0",
-          "published_at": "0001-01-01T00:00:00Z",
+          "published_at": "2026-12-04T11:40:56Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/epub_normalize-2.1.0/epub_normalize-2.1.0.zip",
           "sha256": "9d1efddb8da850a4b96f55f1e9879f511dbaf498ea03283c52be06b773a4f2c4",
           "size": 52639,
@@ -984,6 +1006,32 @@
       "starter": true,
       "deprecated": null,
       "releases": [
+        {
+          "version": "2.5.0",
+          "published_at": "2026-12-04T11:40:58Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/fanficfare_source-2.5.0/fanficfare_source-2.5.0.zip",
+          "sha256": "c293b4824453fa5fba57942c04fae214d43445b8885c8fb80be1d916e80a352b",
+          "size": 35852,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "fallback_source"
+            ]
+          },
+          "requirements": [
+            "fanficfare==4.63.0"
+          ]
+        },
         {
           "version": "2.4.0",
           "published_at": "2026-11-22T21:25:02Z",
@@ -1255,6 +1303,33 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "2.5.0",
+          "published_at": "2026-12-04T11:40:59Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/file_meta_sync-2.5.0/file_meta_sync-2.5.0.zip",
+          "sha256": "d0d01a3b3730469f8be31c97109a119f22b8480ac06a9d88fee91f5188ac597f",
+          "size": 12052,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubCreated",
+              "EpubModified"
+            ],
+            "deferred": false,
+            "roles": []
+          },
+          "requirements": []
+        },
+        {
           "version": "2.4.0",
           "published_at": "2026-11-23T20:18:24Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/file_meta_sync-2.4.0/file_meta_sync-2.4.0.zip",
@@ -1434,6 +1509,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.14.0",
+          "published_at": "2026-12-04T11:41:09Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.0/kavita_sync-1.14.0.zip",
+          "sha256": "8e4a5035eaeed8d35e0c316cde15d0131acadf5724801d9dc227b516a7359563",
+          "size": 41857,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Writes your place only over a place it has already read, and leaves comparing places to ebookerr. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
         {
           "version": "1.13.0",
           "published_at": "2026-11-22T21:25:11Z",
@@ -1729,6 +1832,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.15.0",
+          "published_at": "2026-12-04T11:41:07Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.15.0/komga_sync-1.15.0.zip",
+          "sha256": "7e50a8a7b83c19905e3e1d56cd2cd24255bef089c821b03baffddac33b296e4d",
+          "size": 59432,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Says which device moved your place, recognises ebookerr's own writes, writes your place only over a place it has already read, and keeps the time a Komga app read offline. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.14.0",
           "published_at": "2026-11-22T21:25:07Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.14.0/komga_sync-1.14.0.zip",
@@ -1995,6 +2126,28 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "2.7.0",
+          "published_at": "2026-12-04T11:41:07Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/literotica_stories-2.7.0/literotica_stories-2.7.0.zip",
+          "sha256": "52a3709ce4de809f13ecc6ed6e3b620508ca05c636804953e3e6db3259efc9db",
+          "size": 11907,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [
+            "literotica.com"
+          ],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": []
+          },
+          "requirements": []
+        },
+        {
           "version": "2.6.0",
           "published_at": "2026-11-22T21:25:09Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/literotica_stories-2.6.0/literotica_stories-2.6.0.zip",
@@ -2122,6 +2275,29 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.7.0",
+          "published_at": "2026-12-04T11:41:13Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_cover-1.7.0/llm_cover-1.7.0.zip",
+          "sha256": "db223ca8037668cc05be8ae63f73d734f1c130ebda8db36763c545e1acec6dbe",
+          "size": 9085,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookImported"
+            ],
+            "deferred": true,
+            "roles": []
+          },
+          "requirements": []
+        },
         {
           "version": "1.6.0",
           "published_at": "2026-11-22T21:25:17Z",
@@ -2302,6 +2478,29 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.6.0",
+          "published_at": "2026-12-04T11:41:16Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_synopsis-1.6.0/llm_synopsis-1.6.0.zip",
+          "sha256": "63d08629df210cf3697cb6af3d0fa6182b7086cf4fc9d086eca0c5bdef1fe176",
+          "size": 5968,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookImported"
+            ],
+            "deferred": true,
+            "roles": []
+          },
+          "requirements": []
+        },
+        {
           "version": "1.5.0",
           "published_at": "2026-11-22T21:25:13Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_synopsis-1.5.0/llm_synopsis-1.5.0.zip",
@@ -2481,6 +2680,30 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.6.0",
+          "published_at": "2026-12-04T11:41:16Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/my_literotica-1.6.0/my_literotica-1.6.0.zip",
+          "sha256": "ef15d6ff234e2bd167c0faab47b2e4fe857f994b0100a88fa8bfeae36be32cce",
+          "size": 12773,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [
+            "literotica.com"
+          ],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "literotica.com"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": []
+          },
+          "requirements": []
+        },
+        {
           "version": "1.5.0",
           "published_at": "2026-11-22T21:25:22Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/my_literotica-1.5.0/my_literotica-1.5.0.zip",
@@ -2618,6 +2841,30 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "2.8.0",
+          "published_at": "2026-12-04T11:41:22Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/patreon_stories-2.8.0/patreon_stories-2.8.0.zip",
+          "sha256": "1d2f692bd2d6311e4d8b3b1951b4722517df29ed554de46b4a56c4a270e1f2e5",
+          "size": 14895,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [
+            "patreon.com"
+          ],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "patreon.com"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": []
+          },
+          "requirements": []
+        },
         {
           "version": "2.7.0",
           "published_at": "2026-11-22T21:25:23Z",
@@ -2780,6 +3027,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.7.0",
+          "published_at": "2026-12-04T11:41:23Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/pdf_download_source-1.7.0/pdf_download_source-1.7.0.zip",
+          "sha256": "62bfa815b38808d07e160281c8d8fb080c5dff9cc51d05f0f957afca6cebf457",
+          "size": 8667,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [
+            "pdf"
+          ],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "converter"
+            ]
+          },
+          "requirements": [
+            "pymupdf==2.1"
+          ]
+        },
         {
           "version": "1.6.0",
           "published_at": "2026-11-22T21:25:25Z",
@@ -3045,6 +3320,35 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.7.0",
+          "published_at": "2026-12-04T11:41:28Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/rtf_download_source-1.7.0/rtf_download_source-1.7.0.zip",
+          "sha256": "3d601201a4192051741ad3759f2275724060176d679c626477655f2ceea1ca47",
+          "size": 6152,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [
+            "rtf"
+          ],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "converter"
+            ]
+          },
+          "requirements": [
+            "striprtf==0.0.35",
+            "charset-normalizer>=3.3"
+          ]
+        },
+        {
           "version": "1.6.0",
           "published_at": "2026-11-22T21:25:24Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/rtf_download_source-1.6.0/rtf_download_source-1.6.0.zip",
@@ -3289,6 +3593,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.6.0",
+          "published_at": "2026-12-04T11:41:31Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/text_download_source-1.6.0/text_download_source-1.6.0.zip",
+          "sha256": "5e589307b92b40976f49d1c0ca4aa5d481572183b55527f9d267484580fde155",
+          "size": 4100,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [
+            "txt"
+          ],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "converter"
+            ]
+          },
+          "requirements": [
+            "charset-normalizer>=3.3"
+          ]
+        },
+        {
           "version": "1.5.0",
           "published_at": "2026-11-22T21:25:25Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/text_download_source-1.5.0/text_download_source-1.5.0.zip",
@@ -3440,6 +3772,32 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "2.6.0",
+          "published_at": "2026-12-04T11:41:32Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/url_story_extractor-2.6.0/url_story_extractor-2.6.0.zip",
+          "sha256": "bfc0bd2957c10bb0b747d8ed13d89d4dc2093952f793026d766414baea2827f6",
+          "size": 26336,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "story_extractor"
+            ]
+          },
+          "requirements": [
+            "fanficfare==4.63.0"
+          ]
+        },
         {
           "version": "2.5.0",
           "published_at": "2026-11-22T21:25:28Z",
