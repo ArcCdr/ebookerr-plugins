@@ -1023,7 +1023,7 @@ class KavitaService:
         fields.update(self._write_back(book, ref, write_back_progress))
 
         fields["external_chapter_count"] = join.chapter_anchor_count
-        logger.info(
+        logger.debug(
             'Kavita reports %d chapter(s) for "%s" (item_id=%s); ebookerr packages %s',
             join.chapter_anchor_count,
             book.title,

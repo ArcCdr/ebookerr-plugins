@@ -1402,7 +1402,7 @@ class KomgaService:
         fields["external_item_url"] = f"{base}/book/{komga_book_id}"
 
         fields["external_chapter_count"] = join.chapter_anchor_count
-        logger.info(
+        logger.debug(
             'Komga reports %d chapter(s) for "%s" (item_id=%s); ebookerr packages %s',
             join.chapter_anchor_count,
             book.title,
@@ -2457,7 +2457,7 @@ class KomgaService:
         """
         patch = _book_patch(book, komga_book.get("metadata") or {}, desired_tags, ebookerr_url)
         if patch:
-            logger.info(
+            logger.debug(
                 'Pushing Komga book metadata for "%s": %s',
                 book.title,
                 ", ".join(sorted(patch)),
@@ -2490,7 +2490,7 @@ class KomgaService:
             return
         patch = _series_patch(book, series.get("metadata") or {})
         if patch:
-            logger.info(
+            logger.debug(
                 'Pushing Komga series metadata for "%s": %s',
                 book.title,
                 ", ".join(sorted(patch)),
