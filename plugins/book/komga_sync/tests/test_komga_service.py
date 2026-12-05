@@ -2381,13 +2381,13 @@ def test_sync_logs_pushed_metadata_fields(
     client.book = komga_book(metadata={})  # empty metadata → all local fields differ → patch sent
     client.series = {"metadata": {}}
     book = make_book(repo)
-    with caplog.at_level(logging.INFO, logger="komga_sync.service"):
+    with caplog.at_level(logging.DEBUG, logger="komga_sync.service"):
         result = service(client).sync(book_to_view(book))
     assert result.ok is True
     assert any(
-        r.levelno == logging.INFO and "Pushing Komga book metadata" in r.message
+        r.levelno == logging.DEBUG and "Pushing Komga book metadata" in r.message
         for r in caplog.records
-    ), f"Expected INFO 'Pushing Komga book metadata', got: {[r.message for r in caplog.records]}"
+    ), f"Expected DEBUG 'Pushing Komga book metadata', got: {[r.message for r in caplog.records]}"
 
 
 def test_restore_logs_success(repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture) -> None:
@@ -4561,6 +4561,35 @@ def test_sync_summary_counts_a_failure(
 
 
 # --- backward read-position moves and device attribution ---------------------- #
+
+
+def test_a_read_position_capture_logs_at_debug(
+    repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A captured Komga read position is logged at DEBUG, not INFO."""
+    client = FakeKomga()
+    client.find_results = ["KB1"]
+    kb = komga_book(metadata=MATCHING_BOOK_METADATA)
+    client.book_sequence = [kb, kb]
+    client.series = {"metadata": MATCHING_SERIES_METADATA}
+    progression = {
+        "locator": {
+            "href": "OEBPS/file0001.xhtml",
+            "locations": {"position": 3, "progression": 0.5},
+        },
+        "device": {"id": "komic-ios", "name": "Komic"},
+        "modified": "2026-08-08T10:00:00Z",
+    }
+    client.positions = POSITIONS_FIXTURE
+    client.progression_sequence = [progression, progression, progression]
+    book = make_book(repo)
+
+    with caplog.at_level(logging.DEBUG):
+        service(client).sync(book_to_view(book))
+
+    capture = [r for r in caplog.records if "Captured the Komga read position" in r.getMessage()]
+    assert capture, f"Expected a capture line, got: {[r.getMessage() for r in caplog.records]}"
+    assert all(r.levelno == logging.DEBUG for r in capture), [r.levelname for r in capture]
 
 
 def test_capture_debug_line_names_device_and_modified(
@@ -8489,10 +8518,10 @@ def test_an_unlinked_book_reports_no_count(repo: _FakeBookRepository) -> None:
     # The chapter count should be reported even for newly linked books
 
 
-def test_a_changed_count_is_logged_at_info(
+def test_a_changed_count_is_logged_at_debug(
     repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """When external_chapter_count changes, it is logged at INFO level."""
+    """When external_chapter_count changes, it is logged at DEBUG level."""
     import re as regex
 
     client = FakeKomga()
@@ -8529,7 +8558,7 @@ def test_a_changed_count_is_logged_at_info(
         ),
     )
 
-    with caplog.at_level(logging.INFO, logger="komga_sync.service"):
+    with caplog.at_level(logging.DEBUG, logger="komga_sync.service"):
         result = service(client).sync(view)
 
     assert result.ok is True

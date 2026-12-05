@@ -3362,6 +3362,47 @@ def test_capture_logs_under_the_kavita_provider_name(
     assert "Captured the Kavita read position" in caplog.text
 
 
+def test_a_read_position_capture_logs_at_debug(build_epub: Any, tmp_path: Any, caplog: Any) -> None:
+    """A captured Kavita read position is logged at DEBUG, not INFO."""
+    epub_path = build_epub(
+        [("Chapter 1", ""), ("Chapter 2", "")],
+        include_title_page=True,
+    )
+
+    kavita_toc = [
+        {"page": 1, "title": "Title Page"},
+        {"page": 3, "title": "Contents"},
+        {"page": 5, "title": "Chapter 1"},
+        {"page": 20, "title": "Chapter 2"},
+    ]
+
+    client = FakeKavita()
+    ref = _ref(chapter_id=11, total_pages=40)
+    client.find_chapter_result = ref
+    client.get_progress_result = {"pageNum": 9}
+    client.book_chapters_result = kavita_toc
+
+    import shutil
+
+    library_folder = tmp_path / "library"
+    library_folder.mkdir()
+    shutil.copy(epub_path, library_folder / "book.epub")
+
+    view = make_book_view(
+        output_filename="book.epub",
+        num_chapters=2,
+        chapter_table=_chapters("Chapter 1", "Chapter 2"),
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="ebookerr_sdk.providers.anchoring"):
+        result = service(client, library_folder=library_folder).sync(view)
+
+    assert result.ok is True
+    capture = [r for r in caplog.records if "Captured the Kavita read position" in r.getMessage()]
+    assert capture, f"Expected a capture line, got: {[r.getMessage() for r in caplog.records]}"
+    assert all(r.levelno == logging.DEBUG for r in capture), [r.levelname for r in capture]
+
+
 def test_a_never_read_book_captures_nothing(build_epub: Any, tmp_path: Any, caplog: Any) -> None:
     """A book with pageNum=0 (never read) captures no position (RPH-SRC-5)."""
     # Build EPUB with matching titles
@@ -3722,8 +3763,8 @@ def test_kavita_an_unlinked_book_reports_count() -> None:
     assert isinstance(result.fields["external_chapter_count"], int)
 
 
-def test_kavita_a_changed_count_is_logged_at_info(caplog: pytest.LogCaptureFixture) -> None:
-    """When external_chapter_count is set, it is logged at INFO level."""
+def test_kavita_a_changed_count_is_logged_at_debug(caplog: pytest.LogCaptureFixture) -> None:
+    """When external_chapter_count is set, it is logged at DEBUG level."""
     client = FakeKavita()
     ref = _ref(chapter_id=11, total_pages=100)
     client.find_chapter_result = ref
@@ -3736,12 +3777,12 @@ def test_kavita_a_changed_count_is_logged_at_info(caplog: pytest.LogCaptureFixtu
     ]
     view = make_book_view(external=ExternalLink(item_id="11"))
 
-    with caplog.at_level(logging.INFO, logger="kavita_sync.service"):
+    with caplog.at_level(logging.DEBUG, logger="kavita_sync.service"):
         result = service(client).sync(view)
 
     assert result.ok is True
     caplog_records = [
-        r for r in caplog.records if r.levelname == "INFO" and "Kavita reports" in r.message
+        r for r in caplog.records if r.levelname == "DEBUG" and "Kavita reports" in r.message
     ]
     assert len(caplog_records) > 0
 
