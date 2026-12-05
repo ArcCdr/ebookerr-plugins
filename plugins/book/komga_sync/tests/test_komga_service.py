@@ -8565,10 +8565,10 @@ def test_a_changed_count_is_logged_at_debug(
     assert regex.search(r'Komga reports 3 chapter\(s\) for "Sample Beta"', caplog.text)
 
 
-def test_an_unchanged_count_is_not_logged_at_info(
+def test_an_unchanged_count_is_not_logged_at_debug(
     repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """When external_chapter_count is set multiple times, only the first time logs at INFO."""
+    """When external_chapter_count is set multiple times, only the first time logs at DEBUG."""
     client = FakeKomga()
     client.book = komga_book(metadata=MATCHING_BOOK_METADATA)
     client.series = {"metadata": MATCHING_SERIES_METADATA}
@@ -8597,15 +8597,15 @@ def test_an_unchanged_count_is_not_logged_at_info(
     book = repo.get(book.book_id)
     assert book is not None
 
-    # First sync should report the count at INFO
+    # First sync should report the count at DEBUG
     svc = service(client)
-    with caplog.at_level(logging.INFO, logger="komga_sync.service"):
+    with caplog.at_level(logging.DEBUG, logger="komga_sync.service"):
         result = svc.sync(book_to_view(book))
         assert result.ok is True
-        caplog_records_info = [
-            r for r in caplog.records if r.levelname == "INFO" and "chapter" in r.message.lower()
+        caplog_records_debug = [
+            r for r in caplog.records if r.levelname == "DEBUG" and "chapter" in r.message.lower()
         ]
-        assert len(caplog_records_info) > 0
+        assert len(caplog_records_debug) > 0
 
 
 def test_read_state_changes_first_call_records_the_baseline() -> None:
