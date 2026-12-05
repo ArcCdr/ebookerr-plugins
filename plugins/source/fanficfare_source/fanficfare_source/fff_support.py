@@ -103,6 +103,9 @@ SIGN_IN_KEYS: frozenset[str] = frozenset({"username", "password", "cookie"})
 CREDENTIALS_HREF = "/settings/credentials"
 """The ebookerr page that stores site sign-ins: where a refused sign-in line points."""
 
+_TAGS_NOTICE = "Skipping invalid metadata entry"
+"""What FanFicFare opens its per-pull notice about a site's own tag fields with."""
+
 
 class ConfigurationError(RuntimeError):
     """The plugin's FanFicFare options could not be parsed.
@@ -115,12 +118,17 @@ class _ForwardHandler(logging.Handler):
     """Re-log a FanFicFare record through this module's logger as ``FanFicFare: <message>``."""
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Re-log *record* at its own level.
+        """Re-log *record* at its own level, at DEBUG when it is the tags notice.
+
+        FanFicFare warns "Skipping invalid metadata entry …" once per pull for a tag list naming a
+        site's own fields, which it cannot read: harmless, and one line per pull of a whole library.
 
         Args:
             record: A FanFicFare log record (WARNING or above).
         """
-        logger.log(record.levelno, "FanFicFare: %s", record.getMessage())
+        message = record.getMessage()
+        level = logging.DEBUG if message.startswith(_TAGS_NOTICE) else record.levelno
+        logger.log(level, "FanFicFare: %s", message)
 
 
 def quiet_fanficfare_logging() -> None:
@@ -665,6 +673,39 @@ def _site(url: str) -> str:
     """Name *url*'s site by its host without a leading ``www.``: ``example.org``."""
     host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
     return host or "the site"
+
+
+_KNOWN_FAILURES: tuple[type[BaseException], ...] = (
+    exceptions.UnknownSite,
+    exceptions.StoryDoesNotExist,
+    exceptions.AccessDenied,
+    exceptions.FailedToLogin,
+    exceptions.AdultCheckRequired,
+    exceptions.NeedTimedOneTimePassword,
+    exceptions.InvalidStoryURL,
+    exceptions.HTTPErrorFFF,
+    exceptions.FailedToDownload,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
+    ConfigurationError,
+)
+"""The failures :func:`failure_message` explains, by type; a caller keeps its own list in step."""
+
+
+def is_known_failure(exc: BaseException) -> bool:
+    """Whether *exc* is a failure :func:`failure_message` has a sentence for.
+
+    FanFicFare raises no base class of its own, so "the library knows about this failure" is the
+    table above: what is not in it is a failure the plugin has to report with its details.
+
+    Args:
+        exc: What FanFicFare, or its HTTP client, raised.
+
+    Returns:
+        ``True`` when the failure has a user-facing sentence, ``False`` when
+        :func:`failure_message` falls back to naming only its type.
+    """
+    return isinstance(exc, _KNOWN_FAILURES)
 
 
 def failure_message(exc: BaseException, url: str) -> str:  # noqa: C901

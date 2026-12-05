@@ -39,6 +39,7 @@ from fanficfare_source.fff_support import (
     challenge_route,
     config_sections,
     failure_message,
+    is_known_failure,
     is_outage,
     masked_text,
     packaged_base_ini,
@@ -353,9 +354,10 @@ class FanFicFareLibraryGateway:
         Returns:
             FanFicFare's ``getAllMetadata()`` mapping plus ``zchapterurls``, the site's chapter
             addresses in order (``LIB-D54``), or ``None`` with the user-facing reason; ``gone``
-            is set when FanFicFare reports that the story no longer exists (``LIB-D51``). A site's
-            browser check is passed through the challenge solver (one more run after a 403 that
-            proves to be one) or ends in its sentence, never in a breaker failure.
+            is set when FanFicFare reports that the story no longer exists, or the site answers
+            HTTP 404 or 410 for it (``LIB-D51``). A site's browser check is passed through the
+            challenge solver (one more run after a 403 that proves to be one) or ends in its
+            sentence, never in a breaker failure.
         """
         label = self._blocked(url)
         if label is not None:
@@ -376,12 +378,22 @@ class FanFicFareLibraryGateway:
             return MetadataFetch(None, error=str(exc))
         except Exception as exc:  # noqa: BLE001 — every failure is a reason (LIB-D25)
             reason = failure_message(exc, url)
-            logger.debug("Metadata fetch failed for %s: %s", url, reason)
+            if is_known_failure(exc):
+                logger.debug("Metadata fetch failed for %s: %s", url, reason)
+            else:
+                # A failure this plugin has no sentence for: the log carries its traceback.
+                logger.warning(
+                    "FanFicFare failed for %s with an unexpected %s",
+                    url,
+                    type(exc).__name__,
+                    exc_info=exc,
+                )
             if is_outage(exc):
                 self._record(url, ok=False)
-            return MetadataFetch(
-                None, error=reason, gone=isinstance(exc, exceptions.StoryDoesNotExist)
+            gone = isinstance(exc, exceptions.StoryDoesNotExist) or (
+                isinstance(exc, exceptions.HTTPErrorFFF) and exc.status_code in (404, 410)
             )
+            return MetadataFetch(None, error=reason, gone=gone)
         self._record(url, ok=True)
         return MetadataFetch(meta=metadata)
 
