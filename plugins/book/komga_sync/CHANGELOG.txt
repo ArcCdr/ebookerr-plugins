@@ -1,5 +1,5 @@
 == 1.15.1 ==
-A change of reading place on Komga made in the same second as another is no longer missed until the next full sync. Needs ebookerr 2.29.0 or later.
+A change of reading place on Komga made in the same second as another is no longer missed until the next full sync. Its routine per-book steps are logged at debug level, so a big sync no longer floods the log. Needs ebookerr 2.29.0 or later.
 
 == 1.15.0 ==
 Says which device moved your place, recognises ebookerr's own writes, writes your place only over a place it has already read, and keeps the time a Komga app read offline. Needs ebookerr 2.29.0 or later.
