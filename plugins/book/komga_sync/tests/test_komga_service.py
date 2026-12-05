@@ -8625,6 +8625,41 @@ def test_read_state_changes_reports_books_newer_than_the_marker_in_order() -> No
     assert changes.more is False
 
 
+def test_a_change_in_the_marker_second_is_reported_once() -> None:
+    """A change in the marker's own second is reported once, and never repeated."""
+    client = FakeKomga()
+    client.progress_pages = [[_read("A", "2026-09-28T18:50:49Z")]]
+    svc = service(client, library_id="L1")
+    first = svc.read_state_changes(None)
+    client.progress_pages = [
+        [_read("B", "2026-09-28T18:50:49Z"), _read("A", "2026-09-28T18:50:49Z")]
+    ]
+    second = svc.read_state_changes(first.marker)
+    assert second.items == ("B",)
+    third = svc.read_state_changes(second.marker)
+    assert third.items == ()
+    assert third.marker == second.marker
+
+
+def test_an_old_marker_without_ids_still_reads() -> None:
+    """A marker without ids reads as its stamp: equal rows are seen, newer ones reported."""
+    client = FakeKomga()
+    client.progress_pages = [
+        [
+            _read("N1", "2026-09-28T18:50:50Z"),
+            _read("N2", "2026-09-28T18:50:50Z"),
+            _read("E1", "2026-09-28T18:50:49Z"),
+        ]
+    ]
+    svc = service(client, library_id="L1")
+    changes = svc.read_state_changes("2026-09-28T18:50:49+00:00")
+    assert changes.items == ("N1", "N2")
+    assert changes.marker is not None
+    stamp, _, ids = changes.marker.partition("|")
+    assert stamp == "2026-09-28T18:50:50+00:00"
+    assert set(ids.split(",")) == {"N1", "N2"}
+
+
 def test_read_state_changes_stops_at_a_book_without_progress() -> None:
     """When a book has no progress, the scan stops (it's the last unread book)."""
     client = FakeKomga()
