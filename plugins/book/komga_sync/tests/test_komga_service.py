@@ -8590,7 +8590,7 @@ def test_read_state_changes_first_call_records_the_baseline() -> None:
     ]
     svc = service(client, library_id="L1")
     changes = svc.read_state_changes(None)
-    assert changes == ReadStateChanges(marker="2026-09-28T18:50:49+00:00")
+    assert changes == ReadStateChanges(marker="2026-09-28T18:50:49+00:00|B1")
     assert client.progress_calls == [("L1", 0, 100)]
 
 
@@ -8621,7 +8621,7 @@ def test_read_state_changes_reports_books_newer_than_the_marker_in_order() -> No
     svc = service(client, library_id="L1")
     changes = svc.read_state_changes("2026-09-28T10:00:00+00:00")
     assert changes.items == ("B1", "B2")
-    assert changes.marker == "2026-09-28T18:50:49+00:00"
+    assert changes.marker == "2026-09-28T18:50:49+00:00|B1"
     assert changes.more is False
 
 

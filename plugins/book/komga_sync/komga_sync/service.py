@@ -261,6 +261,38 @@ def _split_csv(value: str | None) -> list[str]:
     return [t for t in (sanitize(value) or "").split(", ") if t]
 
 
+def _split_marker(marker: str | None) -> tuple[datetime | None, frozenset[str] | None]:
+    """Split a read-change marker into its instant and the ids at that instant.
+
+    Args:
+        marker: ``"<iso>|<id>,<id>…"``, a plain ISO instant (no ids) or ``None``.
+
+    Returns:
+        The instant (``None`` when missing or unreadable) and the ids (``None`` when the marker
+        carries none, as every marker before 1.15.1).
+    """
+    if marker is None:
+        return None, None
+    stamp, sep, ids = marker.partition("|")
+    parsed = parse_datetime(stamp)
+    if not sep:
+        return parsed, None
+    return parsed, frozenset(i for i in ids.split(",") if i)
+
+
+def _join_marker(stamp: datetime, ids: Iterable[str]) -> str:
+    """Build a read-change marker from an instant and the ids carrying it.
+
+    Args:
+        stamp: The newest change's instant.
+        ids: The ids of every row at that instant (duplicates are dropped, order kept).
+
+    Returns:
+        ``"<iso>|<id>,<id>…"``.
+    """
+    return f"{stamp.isoformat()}|{','.join(dict.fromkeys(ids))}"
+
+
 def _progress_stamp(row: Mapping[str, Any]) -> datetime | None:
     """The instant Komga last changed *row*'s reading progress, or ``None`` without progress."""
     progress = row.get("readProgress")
@@ -1745,13 +1777,19 @@ class KomgaService:
         """Report the books whose reading state changed since *marker* (``LIB-D14``).
 
         Reads the configured library's books newest reading change first and walks them until a
-        book has no progress or a change not newer than *marker*. A book the previous check listed
+        book has no progress or a change older than *marker*. A book the previous check listed
         with progress and Komga now shows unread (a mark-unread deletes the progress,
-        ``ListedProgress``) is reported too. The next marker is the newest
-        change's instant (UTC ISO-8601), or *marker* when nothing is newer, so a marker never
-        moves back. Without a marker (or with an unreadable one) the call only records the
-        baseline: the newest change, or ``_EPOCH_MARKER`` when nobody has read anything yet, so
-        the library's first reading change is reported rather than taken as a new baseline.
+        ``ListedProgress``) is reported too. The marker is ``"<iso>|<id>,<id>…"``: the newest
+        change's instant (UTC ISO-8601) plus the ids of every book carrying exactly that
+        instant. Komga's stamps have a one-second resolution, so a change made in the marker's
+        own second, after the scan, would tie with it and be lost; a row at the marker's instant
+        is therefore reported unless its id is listed. A marker without ``|`` (every marker
+        before 1.15.1) reads as its instant with no ids and treats rows at that instant as seen,
+        and the next marker gains the ids. The next marker never moves back: it is *marker*
+        unless a change is newer, or the newest change shares the marker's second. Without a
+        marker (or with an unreadable one) the call only records the baseline: the newest
+        change, or ``_EPOCH_MARKER`` when nobody has read anything yet, so the
+        library's first reading change is reported rather than taken as a new baseline.
         At most ``_LIVE_MAX_PAGES`` pages of ``_LIVE_PAGE_SIZE`` are read, and ``more``
         is never set: a newest-first listing cannot resume from a marker, and beyond those pages
         the full sync catches up. Read-only: no push, scan, analyze or progression write.
@@ -1768,15 +1806,27 @@ class KomgaService:
         if not self._enabled or not self._library_id:
             logger.debug("Komga live read state: not configured; nothing reported")
             return ReadStateChanges(marker=marker)
-        previous = parse_datetime(marker) if marker is not None else None
-        newest, items, listed = self._scan_progress_changes(previous, self._library_id)
+        previous, seen = _split_marker(marker)
+        newest, items, listed, newest_ids = self._scan_progress_changes(
+            previous, self._library_id, seen
+        )
         reset = self._marked_unread(self._library_id, listed)
         if previous is None:
             if marker is not None:
                 logger.debug("Komga live read state: marker %r unreadable; new baseline", marker)
-            baseline = newest.isoformat() if newest is not None else _EPOCH_MARKER
+            baseline = _join_marker(newest, newest_ids) if newest is not None else _EPOCH_MARKER
             return ReadStateChanges(marker=baseline)
-        next_marker = newest.isoformat() if newest is not None and newest > previous else marker
+        next_marker: str | None
+        if newest is not None and newest > previous:
+            next_marker = _join_marker(newest, newest_ids)
+        elif newest == previous and seen is not None:
+            # Same second as before: keep every id already seen, add the ones this scan met.
+            next_marker = _join_marker(newest, [*sorted(seen), *newest_ids])
+        elif newest == previous:
+            # A marker without ids (every marker before 1.15.1) gains the ids of its second.
+            next_marker = _join_marker(newest, newest_ids)
+        else:
+            next_marker = marker
         logger.debug("Komga live read state: %d book(s) changed since %s", len(items), marker)
         return ReadStateChanges(
             items=tuple(items + [book_id for book_id in reset if book_id not in items]),
@@ -1927,19 +1977,22 @@ class KomgaService:
         return status, replace(read_back, fields={**read_back.fields, **restored})
 
     def _scan_progress_changes(
-        self, previous: datetime | None, library_id: str
-    ) -> tuple[datetime | None, list[str], list[str]]:
+        self, previous: datetime | None, library_id: str, seen: frozenset[str] | None = None
+    ) -> tuple[datetime | None, list[str], list[str], list[str]]:
         """Scan and collect books with reading changes after *previous* (``LIB-D14``).
 
         Returns the newest change's timestamp, the list of book ids changed since *previous*,
-        and the ids the first page listed with progress (``listed``, EXP-344).
+        the ids the first page listed with progress (``listed``, EXP-344) and the ids of every
+        row carrying the newest timestamp.
 
         Args:
             previous: The marker's timestamp, or ``None`` for a baseline scan.
             library_id: The Komga library id.
+            seen: The marker's ids at *previous*; ``None`` for a marker without ids.
 
         Returns:
-            A tuple of (newest timestamp, changed book ids, listed book ids with progress).
+            A tuple of (newest timestamp, changed book ids, listed book ids with progress,
+            ids at the newest timestamp).
 
         Raises:
             ProviderUnreachable: Komga did not answer, or its circuit breaker is open.
@@ -1947,6 +2000,7 @@ class KomgaService:
         newest: datetime | None = None
         items: list[str] = []
         listed: list[str] = []
+        newest_ids: list[str] = []
         try:
             with self._guard():
                 for page in range(_LIVE_MAX_PAGES):
@@ -1960,7 +2014,9 @@ class KomgaService:
                         listed = [
                             str(row["id"]) for row in rows if _progress_stamp(row) is not None
                         ]
-                    done, first_ts = self._process_progress_rows(rows, previous, items)
+                    done, first_ts = self._process_progress_rows(
+                        rows, previous, items, seen, newest, newest_ids
+                    )
                     if newest is None and first_ts is not None:
                         newest = first_ts
                     if done or len(rows) < _LIVE_PAGE_SIZE:
@@ -1973,7 +2029,7 @@ class KomgaService:
                     )
         except CircuitOpenError as exc:
             raise ProviderUnreachable("circuit open") from exc
-        return newest, items, listed
+        return newest, items, listed, newest_ids
 
     def _marked_unread(self, library_id: str, listed: list[str]) -> list[str]:
         """The books the last check listed with progress that Komga now shows unread (EXP-344).
@@ -2019,15 +2075,24 @@ class KomgaService:
         rows: list[dict[str, Any]],
         previous: datetime | None,
         items: list[str],
+        seen: frozenset[str] | None = None,
+        newest: datetime | None = None,
+        newest_ids: list[str] | None = None,
     ) -> tuple[bool, datetime | None]:
         """Process one page of progress rows and collect newer ids.
 
-        Returns a tuple of (should_stop, first_timestamp).
+        Stamps have a one-second resolution, so a row at the marker's own instant is new unless
+        its id is in *seen* (the ids the marker lists); with ``seen`` ``None`` (a marker without
+        ids) such a row counts as seen. A baseline scan (*previous* ``None``) only gathers the
+        ids at the newest instant. The scan stops at the first older row.
 
         Args:
             rows: The Komga progress rows to scan.
             previous: The marker's timestamp, or ``None`` for baseline.
             items: The list to append newer book ids to.
+            seen: The marker's ids at *previous*, or ``None`` when it lists none.
+            newest: The newest timestamp of the earlier pages, or ``None`` on the first.
+            newest_ids: The list collecting the ids at the newest timestamp.
 
         Returns:
             (True to stop scanning, first row's timestamp or None).
@@ -2039,8 +2104,17 @@ class KomgaService:
                 return True, first_ts
             if first_ts is None:
                 first_ts = stamp
-            if previous is None or stamp <= previous:
+            top = newest if newest is not None else first_ts
+            if stamp == top and newest_ids is not None:
+                newest_ids.append(str(row["id"]))
+            if previous is None:
+                if stamp != top:
+                    return True, first_ts
+                continue
+            if stamp < previous:
                 return True, first_ts
+            if stamp == previous and (seen is None or str(row["id"]) in seen):
+                continue
             items.append(str(row["id"]))
         return False, first_ts
 
