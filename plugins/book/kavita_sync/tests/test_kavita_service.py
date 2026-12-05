@@ -3354,11 +3354,11 @@ def test_capture_logs_under_the_kavita_provider_name(
         chapter_table=_chapters("Chapter 1", "Chapter 2"),
     )
 
-    with caplog.at_level(logging.INFO, logger="ebookerr_sdk.providers.anchoring"):
+    with caplog.at_level(logging.DEBUG, logger="ebookerr_sdk.providers.anchoring"):
         result = service(client, library_folder=library_folder).sync(view)
 
     assert result.ok is True
-    # The core's capture_bookmark logs with "Captured the Kavita read position"
+    # The SDK's capture_bookmark logs with "Captured the Kavita read position", at DEBUG
     assert "Captured the Kavita read position" in caplog.text
 
 
