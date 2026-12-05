@@ -29,6 +29,7 @@ ADULT_SENTENCE = (
     "this plugin's settings"
 )
 TOTP_SENTENCE = "the site asks for a one-time password, which a background download cannot give"
+TAGS_NOTICE = "Skipping invalid metadata entry (freeformtags) in include_subject_tags"
 
 
 def test_quiet_logging_leaves_one_forwarding_handler_at_warning() -> None:
@@ -53,6 +54,27 @@ def test_a_fanficfare_warning_is_relogged_through_the_plugin_logger(caplog) -> N
         for r in caplog.records
         if r.name == "fanficfare_source.fff_support"
     ] == [(logging.WARNING, "FanFicFare: site slow")]
+
+
+def _record(level: int, message: str) -> logging.LogRecord:
+    """One record as FanFicFare's logger builds it."""
+    return logging.LogRecord("fanficfare", level, __file__, 1, message, None, None)
+
+
+def test_the_tags_notice_is_debug(caplog: pytest.LogCaptureFixture) -> None:
+    """FanFicFare's per-pull notice about a site's own tag fields is only a DEBUG line."""
+    handler = _ForwardHandler()
+    with caplog.at_level(logging.DEBUG, logger="fanficfare_source.fff_support"):
+        handler.emit(_record(logging.WARNING, TAGS_NOTICE))
+        handler.emit(_record(logging.WARNING, "site slow"))
+    assert [
+        (r.levelno, r.getMessage())
+        for r in caplog.records
+        if r.name == "fanficfare_source.fff_support"
+    ] == [
+        (logging.DEBUG, f"FanFicFare: {TAGS_NOTICE}"),
+        (logging.WARNING, "FanFicFare: site slow"),
+    ]
 
 
 def test_nothing_fanficfare_logs_reaches_stderr(capsys) -> None:  # type: ignore[no-untyped-def]

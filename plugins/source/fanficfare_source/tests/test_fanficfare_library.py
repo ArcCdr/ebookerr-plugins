@@ -9,10 +9,12 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest import mock
 
 import pytest
 from ebookerr_sdk.epub import EpubDocument
 from ebookerr_sdk.spi import SiteCredential
+from fanficfare import exceptions
 from fanficfare.adapters import adapter_test1
 from fanficfare.epubutils import get_update_data
 from fanficfare_source.library import (
@@ -478,3 +480,34 @@ def test_fetch_metadata_of_a_missing_story_reports_gone(
         "Metadata fetch failed for http://test1.com?sid=666: "
         "story not found: http://test1.com?sid=666",
     ) in [(record.levelno, record.getMessage()) for record in caplog.records]
+
+
+def test_a_404_through_the_solver_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A site answering 404 for a deleted story says gone, whatever reached us (LIB-D51)."""
+    url = "https://www.example.test/s/1"
+    gateway = FanFicFareLibraryGateway({})
+    monkeypatch.setattr(
+        gateway, "_run", mock.Mock(side_effect=exceptions.HTTPErrorFFF(url, 404, "gone"))
+    )
+    fetch = gateway.fetch_metadata(url)
+    assert fetch.gone is True
+    assert fetch.error == "the site answered HTTP 404"
+
+
+def test_an_unexpected_failure_is_logged_with_its_traceback(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failure no known FanFicFare exception covers is logged at WARNING with its traceback."""
+    url = "https://www.example.test/s/1"
+    gateway = FanFicFareLibraryGateway({})
+    monkeypatch.setattr(gateway, "_run", mock.Mock(side_effect=TypeError("boom")))
+    with caplog.at_level(logging.DEBUG, logger="fanficfare_source.library"):
+        gateway.fetch_metadata(url)
+    logged = [(record.levelno, record.getMessage()) for record in caplog.records]
+    assert logged == [
+        (
+            logging.WARNING,
+            "FanFicFare failed for https://www.example.test/s/1 with an unexpected TypeError",
+        )
+    ]
+    assert caplog.records[0].exc_info is not None
