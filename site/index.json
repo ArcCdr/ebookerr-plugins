@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-04T11:41:32Z",
+  "generated_at": "2026-12-06T20:42:59Z",
   "plugins": [
     {
       "id": "docx_download_source",
@@ -1007,6 +1007,32 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "2.5.1",
+          "published_at": "2026-12-06T20:42:53Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/fanficfare_source-2.5.1/fanficfare_source-2.5.1.zip",
+          "sha256": "af545b2f17baf0de6423acfda475902a8c3ec9c7d8bd9f2a0582efbb402779fb",
+          "size": 36552,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "A story deleted from its site is recognised as gone again when the site is reached through the challenge solver, so Auto-Pull stops checking it after a week; an unexpected failure is logged with its details; a harmless FanFicFare notice about tags no longer fills the log. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "fallback_source"
+            ]
+          },
+          "requirements": [
+            "fanficfare==4.63.0"
+          ]
+        },
+        {
           "version": "2.5.0",
           "published_at": "2026-12-04T11:40:58Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/fanficfare_source-2.5.0/fanficfare_source-2.5.0.zip",
@@ -1510,6 +1536,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.14.1",
+          "published_at": "2026-12-06T20:42:55Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.1/kavita_sync-1.14.1.zip",
+          "sha256": "24e79628e992f6278e1c3b145b74d0559c76bf2cb4129a12fd26c895a91794b2",
+          "size": 41911,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Its routine per-book steps are logged at debug level, so a big sync no longer floods the log. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.14.0",
           "published_at": "2026-12-04T11:41:09Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.0/kavita_sync-1.14.0.zip",
@@ -1831,6 +1885,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.15.1",
+          "published_at": "2026-12-06T20:42:57Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.15.1/komga_sync-1.15.1.zip",
+          "sha256": "f205f4327ea657d873bd4672e15009945f5e0c99e0cbc383ba01366eb64f1033",
+          "size": 60595,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "A change of reading place on Komga made in the same second as another is no longer missed until the next full sync. Its routine per-book steps are logged at debug level, so a big sync no longer floods the log. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
         {
           "version": "1.15.0",
           "published_at": "2026-12-04T11:41:07Z",
@@ -3772,6 +3854,32 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "2.6.1",
+          "published_at": "2026-12-06T20:42:59Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/url_story_extractor-2.6.1/url_story_extractor-2.6.1.zip",
+          "sha256": "96a68dfa00407260b7139b65d5d03a951d4300d6a78bcbc6902d08c5ef14f8b8",
+          "size": 26893,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "A story that has been deleted from its site is recognised as gone again when the site is reached through the challenge solver; an unexpected failure is logged with its details; a harmless FanFicFare notice about tags no longer fills the log. Needs ebookerr 2.29.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "story_extractor"
+            ]
+          },
+          "requirements": [
+            "fanficfare==4.63.0"
+          ]
+        },
         {
           "version": "2.6.0",
           "published_at": "2026-12-04T11:41:32Z",
