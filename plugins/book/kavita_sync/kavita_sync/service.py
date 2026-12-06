@@ -986,7 +986,7 @@ class KavitaService:
             reanchor_notice = outcome.notice
             if outcome.written:
                 page_num = int(self._client.get_progress(ref.chapter_id).get("pageNum", 0))
-                logger.info(
+                logger.debug(
                     'Restored semantic read position for "%s": page=%d (chapter_index=%d)',
                     book.title,
                     page_num,
@@ -1049,7 +1049,7 @@ class KavitaService:
                 warnings=self._capture_warnings,
             )
 
-        logger.info('Kavita sync finished for "%s": %s', book.title, ", ".join(sorted(fields)))
+        logger.debug('Kavita sync finished for "%s": %s', book.title, ", ".join(sorted(fields)))
         return SyncResult(
             True,
             "synced",

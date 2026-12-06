@@ -1247,7 +1247,7 @@ class KomgaService:
         if imported:
             erotica = ", ".join(_split_csv(book.tags) + imported) or None
             fields["tags"] = erotica
-            logger.info(
+            logger.debug(
                 'Imported %d Komga tag(s) into "%s": %s',
                 len(imported),
                 book.title,
