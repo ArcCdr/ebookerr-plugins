@@ -1668,6 +1668,24 @@ def test_sync_imports_komga_only_tags_into_db(repo: _FakeBookRepository) -> None
     assert "tags" not in patch_data
 
 
+def test_the_tag_import_is_logged_at_debug(
+    repo: _FakeBookRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The per-book "Imported N Komga tag(s)" step is logged at DEBUG, not INFO."""
+    client = FakeKomga()
+    client.find_results = ["KB1"]
+    client.book = komga_book(metadata={"tags": ["het", "zebra", "alpha"]}, pages=0, read={})
+    client.series = {"metadata": {}}
+    book = make_book(repo, category="Het", eroticatags="")
+
+    with caplog.at_level(logging.DEBUG, logger="komga_sync.service"):
+        service(client).sync(book_to_view(book))
+
+    imported = [r for r in caplog.records if "Komga tag(s) into" in r.getMessage()]
+    assert imported, [r.getMessage() for r in caplog.records]
+    assert all(r.levelno == logging.DEBUG for r in imported), [r.levelname for r in imported]
+
+
 def test_sync_no_import_write_when_nothing_new(repo: _FakeBookRepository) -> None:
     """When Komga holds no unknown tags, the catalog fields are absent from the outcome."""
     client = FakeKomga()

@@ -426,7 +426,7 @@ def test_restore_writes_computed_page(caplog: Any) -> None:
         total_chapters=2,
     )
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.DEBUG):
         result = service(client).sync(view, restore_target=restore_target)
 
     assert result.ok is True
@@ -437,7 +437,11 @@ def test_restore_writes_computed_page(caplog: Any) -> None:
     assert result.fields["external_read_position"] == 4
     assert result.restore_attempted is True
     assert result.restore_landed is True
-    assert "Restored semantic read position for" in caplog.text
+    restored = [
+        r for r in caplog.records if "Restored semantic read position for" in r.getMessage()
+    ]
+    assert restored
+    assert all(r.levelno == logging.DEBUG for r in restored), [r.levelname for r in restored]
 
 
 def test_restore_completed_marks_last_page(caplog: Any) -> None:
@@ -461,7 +465,7 @@ def test_restore_completed_marks_last_page(caplog: Any) -> None:
         total_chapters=2,
     )
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.DEBUG):
         result = service(client).sync(view, restore_target=restore_target)
 
     assert result.ok is True
@@ -682,17 +686,21 @@ def test_provider_folder_table() -> None:
 
 
 def test_sync_logs_written_field_names(caplog: Any) -> None:
-    """sync logs field names (not values) at INFO level."""
+    """sync logs field names (not values) at DEBUG level."""
     client = FakeKavita()
     client.find_chapter_result = _ref()
     client.get_progress_result = {"pageNum": 50}
     view = make_book_view()
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.DEBUG):
         result = service(client).sync(view)
 
     assert result.ok is True
-    assert 'Kavita sync finished for "A Title":' in caplog.text
+    finished = [
+        r for r in caplog.records if 'Kavita sync finished for "A Title":' in r.getMessage()
+    ]
+    assert finished
+    assert all(r.levelno == logging.DEBUG for r in finished), [r.levelname for r in finished]
     # Field names should be present (sorting check)
     assert "external_" in caplog.text
 
@@ -790,7 +798,7 @@ def test_sync_uses_the_merged_title(caplog: Any) -> None:
     client.get_progress_result = {"pageNum": 0}
     view = make_book_view(title="Edited Title")
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.DEBUG):
         result = service(client, now=lambda: FIXED_NOW).sync(view)
 
     assert result.ok is True
@@ -3972,7 +3980,7 @@ def test_restore_lands_on_the_chapters_start_page_plus_progress(caplog: Any) -> 
         total_chapters=2,
     )
 
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.DEBUG):
         result = service(client).sync(view, restore_target=restore_target)
 
     assert result.ok is True
