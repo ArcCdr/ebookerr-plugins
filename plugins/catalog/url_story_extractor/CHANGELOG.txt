@@ -1,3 +1,6 @@
+== 2.6.1 ==
+A story that has been deleted from its site is recognised as gone again when the site is reached through the challenge solver; an unexpected failure is logged with its details; a harmless FanFicFare notice about tags no longer fills the log. Needs ebookerr 2.29.0 or later.
+
 == 2.6.0 ==
 Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
 
