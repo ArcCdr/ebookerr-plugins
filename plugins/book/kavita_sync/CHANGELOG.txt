@@ -1,3 +1,6 @@
+== 1.14.2 ==
+Kavita no longer stores your place on an earlier chapter after a book grows: ebookerr asks Kavita to rescan the series first and waits for it, and skips the book for one sync if Kavita is not ready. Needs ebookerr 2.29.3 or later.
+
 == 1.14.1 ==
 Its routine per-book steps are logged at debug level, so a big sync no longer floods the log. Needs ebookerr 2.29.0 or later.
 
