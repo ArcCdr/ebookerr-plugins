@@ -77,6 +77,20 @@ class KavitaClient(Protocol):
         """Ask Kavita to rescan *library_id* for changes."""
         ...
 
+    def chapter_pages(self, chapter_id: int) -> int | None:
+        """Kavita's stored page count for *chapter_id*, the ceiling it clamps a saved page to.
+
+        ``None`` on an HTTP failure or a body without an integer ``pages``.
+        """
+        ...
+
+    def scan_series(self, library_id: int, series_id: int) -> bool:
+        """Ask Kavita to rescan one series (forced); True on a 2xx answer.
+
+        Kavita refreshes the series' page counts within about a second.
+        """
+        ...
+
     def book_chapters(self, chapter_id: int) -> list[dict[str, Any]]:
         """The book's table of contents for *chapter_id*, or [] on error."""
         ...

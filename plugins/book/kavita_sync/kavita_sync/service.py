@@ -96,7 +96,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -929,12 +929,15 @@ class KavitaService:
 
         progress = self._client.get_progress(ref.chapter_id)
         page_num = int(progress.get("pageNum", 0))
-        provider_finished = ref.total_pages > 0 and page_num >= ref.total_pages
 
         # Built once (CHC-D12): the restore/re-anchor branch below, the stale gate and the
         # joined chapter count all read this same join, so they can never disagree on which
         # of Kavita's anchors is which of the book's own chapters.
         join = self._build_join(book, ref.chapter_id)
+        # Kavita clamps a saved page to its stored page count and still answers 2xx, so the
+        # count must cover the TOC's last anchor before any page is written (RPH-ANC-6 drift).
+        ref, ceiling_ok = self._page_ceiling(book, ref, join)
+        provider_finished = ref.total_pages > 0 and page_num >= ref.total_pages
         # An empty anchor list is "nothing to check this run", not "stale" — reanchor_bookmark
         # and capture_bookmark each already have their own not-applicable/no-anchors branch for
         # it (their own ladders' earlier step), so only a genuinely inconsistent non-empty join
@@ -954,6 +957,10 @@ class KavitaService:
                 book.book_id,
                 len(join.unanchored_ordinals),
             )
+
+        # A page count still short of the TOC skips the same work as the stale gate, so the
+        # one-shot restore marker survives too (EXP-155); it logs its own line, not the stale one.
+        stale = stale or not ceiling_ok
 
         wrote_bookmark = False
         restore_attempted = False
@@ -1060,6 +1067,55 @@ class KavitaService:
             restore_landed=restore_landed,
             relinked=relinked,
         )
+
+    def _page_ceiling(
+        self, book: BookView, ref: KavitaRef, join: AnchorJoin
+    ) -> tuple[KavitaRef, bool]:
+        """Make Kavita's stored page count cover the book's last TOC anchor (``RPH-ANC-6`` drift).
+
+        Kavita stores ``min(pageNum, Chapter.pages)`` and answers 2xx, and ``Chapter.pages``
+        stays stale after the file is rewritten until a scan. When the count is below the last
+        anchor's first page, the series is rescanned once and the count polled (up to 10 times,
+        0.5 s apart) until it covers the anchor.
+
+        Args:
+            book: The book being synced.
+            ref: The resolved chapter reference, its ``total_pages`` possibly stale.
+            join: The anchors joined onto the book's chapter table.
+
+        Returns:
+            ``(ref, True)`` — with ``total_pages`` set to the fresh count when Kavita reported
+            one — when read-position work may proceed (also when the count is unknown);
+            ``(ref, False)`` when the count stayed short, which makes this sync skip it.
+        """
+        ceiling = self._client.chapter_pages(ref.chapter_id)
+        if ceiling is None:
+            return ref, True
+        needed = max((int(a.ref) for a in join.anchors), default=0)
+        if needed > ceiling:
+            self._client.scan_series(ref.library_id, ref.series_id)
+            for _attempt in range(10):
+                self._sleep(0.5)
+                fresh = self._client.chapter_pages(ref.chapter_id)
+                if fresh is not None:
+                    ceiling = fresh
+                if needed <= ceiling:
+                    break
+        if needed <= ceiling:
+            return replace(ref, total_pages=ceiling), True
+        first = self._capture_warnings is None or self._capture_warnings.first_time(
+            str(ref.chapter_id), f"ceiling:{book.file_size}"
+        )
+        logger.log(
+            logging.INFO if first else logging.DEBUG,
+            'Read-position work for "%s" (book_id=%s) waits: Kavita counts %d page(s) but the '
+            "file needs %d; asked Kavita to rescan the series",
+            book.title,
+            book.book_id,
+            ceiling,
+            needed,
+        )
+        return ref, False
 
     def _wait_for_reindex(self, book: BookView, output_filename: str) -> KavitaRef | None:
         """Poll Kavita for a changed file's freshly re-indexed chapter (``EXP-193``, ``CHC-D12``).

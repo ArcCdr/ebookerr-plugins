@@ -1556,6 +1556,12 @@ def test_a_kavita_sync_that_leaves_the_position_unchanged_does_not_stamp_externa
         def save_progress(self, ref, page_num: int):
             return True
 
+        def chapter_pages(self, chapter_id: int):
+            return None
+
+        def scan_series(self, library_id: int, series_id: int):
+            return True
+
     kavita_result = KavitaService(FakeKavitaClient(), enabled=True, now=clock).sync(view_initial)
 
     # After Kavita sync: should NOT have stamped (position and total unchanged)

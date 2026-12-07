@@ -816,6 +816,67 @@ class RequestsKavitaClient:
         )
         return False
 
+    def chapter_pages(self, chapter_id: int) -> int | None:
+        """Kavita's stored page count for a chapter (GET /api/Chapter, field ``pages``).
+
+        It is the ceiling Kavita silently clamps a saved page to.
+
+        Args:
+            chapter_id: The Kavita chapter id.
+
+        Returns:
+            The stored page count, or ``None`` on a non-2xx answer or a body without an
+            integer ``pages``.
+
+        Raises:
+            ProviderUnreachable: On any ``requests.RequestException``.
+        """
+        response = self._send(
+            "GET",
+            "/api/Chapter",
+            params={"chapterId": chapter_id},
+            headers=self._headers(),
+        )
+        if not 200 <= response.status_code < 300:
+            return None
+        try:
+            pages = response.json()["pages"]
+        except (ValueError, KeyError, TypeError):
+            return None
+        if isinstance(pages, bool) or not isinstance(pages, int):
+            return None
+        return pages
+
+    def scan_series(self, library_id: int, series_id: int) -> bool:
+        """Ask Kavita to rescan one series (POST /api/Series/scan, forced).
+
+        Kavita refreshes the series' page counts within about a second (measured on 0.8.7).
+
+        Args:
+            library_id: The series' library id.
+            series_id: The series id.
+
+        Returns:
+            True on a 2xx answer, False (with a WARNING) on a non-2xx answer.
+
+        Raises:
+            ProviderUnreachable: On any ``requests.RequestException``.
+        """
+        response = self._send(
+            "POST",
+            "/api/Series/scan",
+            json={"libraryId": library_id, "seriesId": series_id, "forceUpdate": True},
+            headers=self._headers(),
+        )
+        if 200 <= response.status_code < 300:
+            return True
+        logger.warning(
+            "Kavita series scan request for series %s answered HTTP %s",
+            series_id,
+            response.status_code,
+        )
+        return False
+
     def book_chapters(self, chapter_id: int) -> list[dict[str, Any]]:
         """Book TOC (GET /api/Book/{chapterId}/chapters) -> BookChapterItem list.
 
