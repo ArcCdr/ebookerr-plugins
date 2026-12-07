@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-06T20:42:59Z",
+  "generated_at": "2026-12-07T12:57:23Z",
   "plugins": [
     {
       "id": "docx_download_source",
@@ -1536,6 +1536,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.14.2",
+          "published_at": "2026-12-07T12:57:21Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.2/kavita_sync-1.14.2.zip",
+          "sha256": "6264806d44bbf30d1900db00b1a43d56a185f4e569618625c15f873fc3a42d4d",
+          "size": 43189,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Kavita no longer stores your place on an earlier chapter after a book grows: ebookerr asks Kavita to rescan the series first and waits for it, and skips the book for one sync if Kavita is not ready. Needs ebookerr 2.29.3 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.14.1",
           "published_at": "2026-12-06T20:42:55Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.1/kavita_sync-1.14.1.zip",
@@ -1885,6 +1913,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.15.2",
+          "published_at": "2026-12-07T12:57:23Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.15.2/komga_sync-1.15.2.zip",
+          "sha256": "df7b592a09829a342493afc0329016829f59744a8295abf45d6de24cf3f6df5c",
+          "size": 60767,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "A book whose page Komga reset to 1 after an update shows its real progress again, also when a restore found your place already there. Needs ebookerr 2.29.3 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
         {
           "version": "1.15.1",
           "published_at": "2026-12-06T20:42:57Z",
