@@ -1,3 +1,6 @@
+== 1.15.2 ==
+A book whose page Komga reset to 1 after an update shows its real progress again, also when a restore found your place already there. Needs ebookerr 2.29.3 or later.
+
 == 1.15.1 ==
 A change of reading place on Komga made in the same second as another is no longer missed until the next full sync. Its routine per-book steps are logged at debug level, so a big sync no longer floods the log. Needs ebookerr 2.29.0 or later.
 
