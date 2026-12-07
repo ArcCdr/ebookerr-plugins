@@ -1319,6 +1319,7 @@ class KomgaService:
             )
         restore_attempted = False
         restore_landed = False
+        restore_written = False
         reanchor_written = False
         reanchor_notice: str | None = None
         if stale:
@@ -1342,6 +1343,9 @@ class KomgaService:
             restore_landed = (
                 outcome.action in (REANCHOR_WRITTEN, REANCHOR_ALREADY) and not outcome.moved_on
             )
+            # Only a restore that wrote a new envelope counts here: an "already" restore wrote
+            # nothing, so Komga's page may still be reset and the repair below must run.
+            restore_written = outcome.action == REANCHOR_WRITTEN and not outcome.moved_on
             reanchor_notice = outcome.notice
         else:
             outcome = reanchor_bookmark(
@@ -1386,9 +1390,11 @@ class KomgaService:
                 fields.update(self._restore_progress_if_lost(komga_book_id, snapshot, book))
         refreshed = self._client.get_book(komga_book_id) or komga_book
         # Repair Komga's page reset (RPH-ANC-6): when the re-anchor branch found nothing to write
-        # and no semantic restore landed, check if Komga reset the page to 1 while keeping the
-        # locator — re-PUT it with a fresh modified timestamp so Komga recomputes the page.
-        if not stale and not restore_landed and not reanchor_written:
+        # and no semantic restore wrote a new envelope, check if Komga reset the page to 1 while
+        # keeping the locator — re-PUT it with a fresh modified timestamp so Komga recomputes
+        # the page. A restore that found the place "already" there wrote nothing, so its reset
+        # page still needs this repair.
+        if not stale and not restore_written and not reanchor_written:
             refreshed = self._repair_page_reset(komga_book_id, refreshed, book)
         read_back_fields = self._read_back(book, refreshed)
         fields.update(read_back_fields)
