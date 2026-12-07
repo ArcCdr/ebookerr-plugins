@@ -45,6 +45,10 @@ class FakeKavita:
         self.save_progress_calls: list[tuple[KavitaRef, int]] = []
         self.scan_folder_calls: list[str] = []
         self.scan_library_calls: list[int] = []
+        self.chapter_pages_result: int | None = None
+        self.chapter_pages_sequence: list[int] = []
+        self.chapter_pages_calls: list[int] = []
+        self.scan_series_calls: list[tuple[int, int]] = []
         self.find_chapter_calls: int = 0
         self.test_connection_calls: int = 0
         self.die_after_find_calls: int | None = None
@@ -89,6 +93,18 @@ class FakeKavita:
 
     def scan_library(self, library_id: int) -> bool:
         self.scan_library_calls.append(library_id)
+        return True
+
+    def chapter_pages(self, chapter_id: int) -> int | None:
+        self.chapter_pages_calls.append(chapter_id)
+        if self.chapter_pages_sequence:
+            if len(self.chapter_pages_sequence) > 1:
+                return self.chapter_pages_sequence.pop(0)
+            return self.chapter_pages_sequence[0]
+        return self.chapter_pages_result
+
+    def scan_series(self, library_id: int, series_id: int) -> bool:
+        self.scan_series_calls.append((library_id, series_id))
         return True
 
     def book_chapters(self, chapter_id: int) -> list[dict[str, Any]]:
@@ -4341,3 +4357,93 @@ def test_a_stale_toc_warns_once_per_file(caplog: pytest.LogCaptureFixture) -> No
         and "does not describe the file on disk" in r.getMessage()
     ]
     assert sync_lines == [logging.WARNING, logging.DEBUG, logging.WARNING]
+
+
+# ---------------------------------------------------------------------------
+# Kavita clamps a saved page to its own stored page count (RPH-ANC-6 drift)
+# ---------------------------------------------------------------------------
+
+_GROWN_TOC = [
+    {"title": "Front", "page": 0},
+    {"title": "Grown - Ch 1", "page": 2},
+    {"title": "Grown - Ch 2", "page": 6},
+    {"title": "Grown - Ch 3", "page": 10},
+]
+_GROWN_CHAPTERS = _chapters("Grown - Ch 1", "Grown - Ch 2", "Grown - Ch 3")
+
+
+def _last_chapter_target() -> Any:
+    """A restore target at the start of the last chapter of ``_GROWN_TOC``."""
+    from ebookerr_sdk.spi import ReadPosition
+
+    return ReadPosition(
+        captured_at="2026-07-12T12:00:00+00:00",
+        chapter_index=3,
+        chapter_progress=0.0,
+        chapter_number=3,
+        chapter_title="Grown - Ch 3",
+        chapter_href=None,
+        total_chapters=3,
+    )
+
+
+def test_a_stale_page_count_is_refreshed_before_a_restore_is_written() -> None:
+    """A page count below the TOC's last anchor makes the sync rescan the series, then restore."""
+    ref = _ref(chapter_id=11, total_pages=4)
+    client = _EchoingKavita()
+    client.find_chapter_result = ref
+    client.get_progress_result = {"pageNum": 0}
+    client.book_chapters_result = _GROWN_TOC
+    client.chapter_pages_sequence = [4, 11]
+    view = make_book_view(chapter_table=_GROWN_CHAPTERS)
+
+    result = service(client).sync(view, restore_target=_last_chapter_target())
+
+    assert client.scan_series_calls == [(ref.library_id, ref.series_id)]
+    assert [page for _ref_saved, page in client.save_progress_calls] == [10]
+    assert result.restore_attempted is True
+
+
+def test_a_page_count_that_stays_short_skips_read_position_work_and_keeps_the_restore(
+    caplog: Any,
+) -> None:
+    """A page count that never catches up skips the read-position work, the marker survives."""
+    ref = _ref(chapter_id=11, total_pages=4)
+    client = _EchoingKavita()
+    client.find_chapter_result = ref
+    client.get_progress_result = {"pageNum": 0}
+    client.book_chapters_result = _GROWN_TOC
+    client.chapter_pages_result = 4
+    view = make_book_view(chapter_table=_GROWN_CHAPTERS)
+    svc = service(client, capture_warnings=CaptureWarnings(FakeContext()))
+
+    with caplog.at_level(logging.DEBUG):
+        result = svc.sync(view, restore_target=_last_chapter_target())
+        first = list(caplog.records)
+        caplog.clear()
+        svc.sync(view, restore_target=_last_chapter_target())
+        second = list(caplog.records)
+
+    assert client.save_progress_calls == []
+    assert result.restore_attempted is False
+    text = (
+        f'Read-position work for "{view.title}" (book_id={view.book_id}) waits: '
+        "Kavita counts 4 page(s) but the file needs 10; asked Kavita to rescan the series"
+    )
+    waits = [r for r in first if r.getMessage() == text]
+    assert [r.levelno for r in waits] == [logging.INFO]
+    assert not [r for r in first if "does not describe the file on disk" in r.getMessage()]
+    assert [r.levelno for r in second if r.getMessage() == text] == [logging.DEBUG]
+
+
+def test_the_read_percentage_uses_the_fresh_page_count() -> None:
+    """The percentage and finished state read the refreshed page count, not the frozen one."""
+    client = FakeKavita()
+    client.find_chapter_result = _ref(chapter_id=11, total_pages=10)
+    client.get_progress_result = {"pageNum": 10}
+    client.chapter_pages_result = 20
+
+    result = service(client).sync(make_book_view())
+
+    assert result.fields["external_read_percent"] == 0.5
+    assert result.fields["external_read_completed"] == 0

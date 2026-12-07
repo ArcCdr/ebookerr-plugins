@@ -2145,3 +2145,21 @@ def test_recently_read_series_raises_when_kavita_is_unreachable() -> None:
     client = _client()
     with pytest.raises(ProviderUnreachable):
         client.recently_read_series()
+
+
+@responses.activate
+def test_chapter_pages_and_scan_series_speak_kavitas_api() -> None:
+    """chapter_pages reads Chapter.pages (None on failure); scan_series POSTs a forced scan."""
+    responses.add(
+        responses.POST, f"{BASE}/api/Plugin/authenticate", json={"token": "jwt123"}, status=200
+    )
+    responses.add(responses.GET, f"{BASE}/api/Chapter?chapterId=7", json={"pages": 11}, status=200)
+    responses.add(responses.GET, f"{BASE}/api/Chapter?chapterId=8", status=500)
+    responses.add(responses.POST, f"{BASE}/api/Series/scan", status=200)
+    client = _client()
+
+    assert client.chapter_pages(7) == 11
+    assert client.chapter_pages(8) is None
+    assert client.scan_series(1, 5) is True
+    request = responses.calls[-1].request
+    assert json.loads(request.body) == {"libraryId": 1, "seriesId": 5, "forceUpdate": True}
