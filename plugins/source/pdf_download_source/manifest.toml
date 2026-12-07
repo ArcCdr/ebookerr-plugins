@@ -1,6 +1,6 @@
 id = "pdf_download_source"
 name = "PDF download"
-version = "1.7.0"
+version = "1.7.1"
 type = "source"
 spi_version = "4.0"
 description = "Downloads a PDF and converts it to EPUB in the library."
@@ -13,7 +13,7 @@ license = "AGPL-3.0-or-later"
 homepage = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/pdf_download_source"
 source = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/pdf_download_source"
 issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
-requirements = ["pymupdf==2.1"]
+requirements = ["pymupdf==2.2"]
 formats = ["pdf"]
 defer_to_listing = ["title", "author", "author_url"]
 auth_sites = ["*"]
