@@ -3296,6 +3296,67 @@ def test_a_matched_and_accepted_restore_is_landed(repo: _FakeBookRepository) -> 
     assert result.restore_landed is True
 
 
+def test_a_restore_already_in_place_still_repairs_a_reset_page(
+    repo: _FakeBookRepository,
+) -> None:
+    """A restore that finds the place already there wrote nothing, so a reset page is repaired.
+
+    The stored locator stands at the restore target (``REANCHOR_ALREADY``), Komga reset the page
+    to 1 of 23 while keeping the locator: the repair re-PUTs the same locator (RPH-ANC-6).
+    """
+    target = ReadPosition(
+        captured_at="2026-01-01T00:00:00+00:00",
+        chapter_index=1,
+        chapter_progress=0.96,
+        chapter_number=1,
+        chapter_title="Sample Beta - Ch 1",
+        chapter_href="file0001.xhtml",
+    )
+    locator_payload = {
+        "locator": {
+            "href": "OEBPS/file0001.xhtml",
+            "title": "Sample Beta - Ch 1",
+            "locations": {"position": 3, "progression": 0.96, "totalProgression": 0.9655},
+        },
+        "device": {"id": "komga", "name": "Komga"},
+        "modified": "2026-04-17T16:00:00.000Z",
+    }
+    client = FakeKomga()
+    client.progression_sequence = [locator_payload, locator_payload, locator_payload]
+    client.book_sequence = [
+        komga_book(
+            pages=23,
+            read={"page": 1, "completed": False},
+            metadata=MATCHING_BOOK_METADATA,
+        ),
+        komga_book(
+            pages=23,
+            read={"page": 1, "completed": False},
+            metadata=MATCHING_BOOK_METADATA,
+        ),
+        komga_book(
+            pages=23,
+            read={"page": 22, "completed": False},
+            metadata=MATCHING_BOOK_METADATA,
+        ),
+    ]
+    client.series = {"metadata": MATCHING_SERIES_METADATA}
+    book = make_book(repo)
+    repo.update_fields(book.book_id, {"external_item_id": "KB1"})
+    book = repo.get(book.book_id)
+
+    result = service(client, now=lambda: FIXED_NOW).sync(book_to_view(book), restore_target=target)
+
+    assert result.ok is True
+    assert result.restore_attempted is True
+    assert len(client.put_progressions) == 1
+    put_id, put_payload = client.put_progressions[0]
+    assert put_id == "KB1"
+    assert put_payload["locator"] == locator_payload["locator"]
+    assert put_payload["modified"] == FIXED_NOW.isoformat()
+    assert result.fields["external_read_position"] == 22
+
+
 def test_sync_with_restore_target_skips_raw_restore(repo: _FakeBookRepository) -> None:
     """With restore_target set, semantic PUT performed, raw path never called."""
     target = ReadPosition(
