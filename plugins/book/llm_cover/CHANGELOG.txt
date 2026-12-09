@@ -1,3 +1,6 @@
+== 1.8.0 ==
+The book page no longer shows an "Image prompt model" line, and the Library's "Image prompt" filter (yes or no) replaces the "Image prompt model" filter and follows your deletions at once. Needs ebookerr 2.29.4 or later.
+
 == 1.7.0 ==
 Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
 
