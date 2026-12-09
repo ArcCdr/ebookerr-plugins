@@ -25,14 +25,14 @@ dev = [
     # tests, lint and type checks
     "pytest>=8.0",
     "responses>=0.25",
-    "reportlab>=4.0",
+    "reportlab>=5.1.3",
     "ruff>=0.17.6",
     "mypy>=1.10",
-    "check-jsonschema>=0.39",  # scripts/check.py validates the workflows and dependabot.yml against SchemaStore's schemas
-    "packaging>=24",  # scripts/requirement_pins.py parses requirements
+    "check-jsonschema>=0.40.0",  # scripts/check.py validates the workflows and dependabot.yml against SchemaStore's schemas
+    "packaging>=26.4",  # scripts/requirement_pins.py parses requirements
     "types-requests",
     "types-defusedxml",
-    "uv>=0.12.18",  # the uv CI runs: setup-uv reads its version from uv.lock (Dependabot bumps it)
+    "uv>=0.13.12",  # the uv CI runs: setup-uv reads its version from uv.lock (Dependabot bumps it)
 ]
 
 [tool.pytest.ini_options]
