@@ -1,3 +1,6 @@
+== 1.7.0 ==
+The book page no longer shows a "Synopsis model" line, and the Library's "Generated synopsis" filter (yes or no) replaces the "Synopsis model" filter and follows your deletions at once. Needs ebookerr 2.29.4 or later.
+
 == 1.6.0 ==
 Works with ebookerr 2.29.0's plugin interface. Needs ebookerr 2.29.0 or later.
 
