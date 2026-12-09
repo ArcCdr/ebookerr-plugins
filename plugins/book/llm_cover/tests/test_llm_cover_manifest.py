@@ -8,6 +8,7 @@ import re
 import ebookerr_sdk.spi as p
 from ebookerr_sdk.generation.client import IMAGE_APIS
 from ebookerr_sdk.generation.prompt_template import PLACEHOLDERS
+from ebookerr_sdk.spi import AssetKindDecl
 from llm_cover.plugin import (
     DEFAULT_IMAGE_PROMPT_TEMPLATE,
     IMAGE_MODEL_FIELDS,
@@ -34,7 +35,7 @@ def test_the_image_prompt_shares_a_turn_with_text_work_on_its_model() -> None:
     m = LlmCoverPlugin.manifest
     assert m.affinity == (("", ("base_url", "model")),)
     assert [s for s, _ in m.affinity] == [""]
-    assert m.spi_version == "4.0"
+    assert m.spi_version == "4.1"
 
 
 def test_the_model_fields_list_their_choices() -> None:
@@ -66,15 +67,11 @@ def test_trigger() -> None:
     assert trigger.min_books == 1
 
 
-def test_custom_value() -> None:
-    """Verify the custom value declaration."""
+def test_asset_kind() -> None:
+    """Verify the cover generator declares its image prompt kind and no custom value."""
     m = LlmCoverPlugin.manifest
-    assert len(m.custom_values) == 1
-    cv = m.custom_values[0]
-    assert cv.key == "prompt_model"
-    assert cv.type == "string"
-    assert cv.label == "Image prompt model"
-    assert cv.filterable is True
+    assert m.asset_kinds == (AssetKindDecl("t2i_prompt", "Image prompt", True),)
+    assert m.custom_values == ()
 
 
 def test_top_level_settings() -> None:

@@ -1,3 +1,6 @@
+== 1.15.3 ==
+Its check for reading changes no longer writes an oversized line to ebookerr's log every minute. Needs ebookerr 2.29.4 or later.
+
 == 1.15.2 ==
 A book whose page Komga reset to 1 after an update shows its real progress again, also when a restore found your place already there. Needs ebookerr 2.29.3 or later.
 

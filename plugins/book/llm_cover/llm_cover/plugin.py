@@ -42,7 +42,6 @@ from ebookerr_sdk.spi import (
     AssetWrite,
     BookPatch,
     BookView,
-    CustomValueWrite,
     PluginContext,
     SettingOptions,
     SettingsField,
@@ -416,7 +415,6 @@ class LlmCoverPlugin:
             )
             patch = BookPatch(
                 book_id=view.book_id,
-                custom_values={"prompt_model": CustomValueWrite(value=model, value_type="string")},
                 assets=(
                     AssetWrite(
                         kind="t2i_prompt",
