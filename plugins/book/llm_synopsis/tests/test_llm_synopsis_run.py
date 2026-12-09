@@ -103,7 +103,7 @@ def test_generates_synopsis_patch(
     assert len(patches) == 1
     patch = patches[0]
     assert patch.fields == {"synopsis": "A quiet tale."}
-    assert patch.custom_values["model"].value == "qwen3:8b"
+    assert patch.custom_values == {}
     assert len(patch.assets) == 1
     assert patch.assets[0].kind == "synopsis"
     assert patch.assets[0].name == "qwen3-8b"

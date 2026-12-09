@@ -7,6 +7,7 @@ import re
 
 import ebookerr_sdk.spi as p
 from ebookerr_sdk.generation.prompt_template import PLACEHOLDERS
+from ebookerr_sdk.spi import AssetKindDecl
 from llm_synopsis.plugin import (
     DEFAULT_SYNOPSIS_TEMPLATE,
     LEGACY_DEFAULT_SYNOPSIS_TEMPLATE,
@@ -31,7 +32,7 @@ def test_the_synopsis_shares_a_turn_with_text_work_on_its_model() -> None:
     """Verify the text stage names its model for turn-sharing (GEN-D30)."""
     m = LlmSynopsisPlugin.manifest
     assert m.affinity == (("", ("base_url", "model")),)
-    assert m.spi_version == "4.0"
+    assert m.spi_version == "4.1"
 
 
 def test_trigger() -> None:
@@ -45,15 +46,11 @@ def test_trigger() -> None:
     assert trigger.label == "Generate synopsis"
 
 
-def test_custom_value() -> None:
-    """Verify the custom value declaration."""
+def test_asset_kind() -> None:
+    """Verify the generated synopsis is declared as a filterable asset kind, with no custom value."""
     m = LlmSynopsisPlugin.manifest
-    assert len(m.custom_values) == 1
-    cv = m.custom_values[0]
-    assert cv.key == "model"
-    assert cv.type == "string"
-    assert cv.label == "Synopsis model"
-    assert cv.filterable is True
+    assert m.asset_kinds == (AssetKindDecl("synopsis", "Generated synopsis", True),)
+    assert m.custom_values == ()
 
 
 def test_settings_fields_and_groups() -> None:
