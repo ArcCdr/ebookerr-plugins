@@ -155,7 +155,7 @@ def test_entry_generates_prompt_and_queues_every_model(
     assert asset.media_type == "text/plain"
     assert asset.meta["model"] == "qwen3:8b"
     assert "generated_at" in asset.meta
-    assert patch.custom_values["prompt_model"].value == "qwen3:8b"
+    assert patch.custom_values == {}
     assert ctx.deferrals == [("b1", "image:flux-dev"), ("b1", "image:sdxl")]
     assert 'Image prompt generated for "T" (book_id=b1): model=qwen3:8b in' in caplog.text
     assert (
