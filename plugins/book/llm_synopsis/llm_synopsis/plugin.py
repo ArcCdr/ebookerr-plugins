@@ -25,7 +25,6 @@ from ebookerr_sdk.spi import (
     AssetWrite,
     BookPatch,
     BookView,
-    CustomValueWrite,
     PluginContext,
     SettingOptions,
     SettingsField,
@@ -145,9 +144,10 @@ class LlmSynopsisPlugin:
         """Write a synopsis for each book that has none from the configured model (``GEN-FR-1``).
 
         A book whose synopsis the user edited is skipped, and so is a book that already holds a
-        ``synopsis`` asset from this model (``GEN-D7``). Missing settings hold the plugin until its
-        settings are saved (``GEN-FR-16``). Every per-book failure is reported through the context,
-        so one deferred row settles as held, retried or given up.
+        ``synopsis`` asset from this model (``GEN-D7``). The item names its model and generation
+        time in its meta; the book carries no model value of its own. Missing settings hold the
+        plugin until its settings are saved (``GEN-FR-16``). Every per-book failure is reported
+        through the context, so one deferred row settles as held, retried or given up.
 
         Args:
             books: The books to process (one per deferred row).
@@ -236,7 +236,6 @@ class LlmSynopsisPlugin:
         return BookPatch(
             book_id=view.book_id,
             fields={"synopsis": text},
-            custom_values={"model": CustomValueWrite(value=model, value_type="string")},
             assets=(
                 AssetWrite(
                     kind="synopsis",

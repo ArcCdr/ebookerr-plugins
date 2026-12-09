@@ -47,7 +47,7 @@ def test_trigger() -> None:
 
 
 def test_asset_kind() -> None:
-    """Verify the generated synopsis is declared as a filterable asset kind, with no custom value."""
+    """Verify the synopsis is a filterable asset kind and no custom value is declared."""
     m = LlmSynopsisPlugin.manifest
     assert m.asset_kinds == (AssetKindDecl("synopsis", "Generated synopsis", True),)
     assert m.custom_values == ()
