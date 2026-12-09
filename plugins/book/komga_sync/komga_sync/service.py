@@ -1819,7 +1819,11 @@ class KomgaService:
         reset = self._marked_unread(self._library_id, listed)
         if previous is None:
             if marker is not None:
-                logger.debug("Komga live read state: marker %r unreadable; new baseline", marker)
+                logger.debug(
+                    "Komga live read state: a marker of %d character(s) is unreadable; "
+                    "new baseline",
+                    len(marker),
+                )
             baseline = _join_marker(newest, newest_ids) if newest is not None else _EPOCH_MARKER
             return ReadStateChanges(marker=baseline)
         next_marker: str | None
@@ -1833,7 +1837,12 @@ class KomgaService:
             next_marker = _join_marker(newest, newest_ids)
         else:
             next_marker = marker
-        logger.debug("Komga live read state: %d book(s) changed since %s", len(items), marker)
+        logger.debug(
+            "Komga live read state: %d book(s) changed since %s (%d id(s) at that instant)",
+            len(items),
+            previous.isoformat(),
+            len(seen or ()),
+        )
         return ReadStateChanges(
             items=tuple(items + [book_id for book_id in reset if book_id not in items]),
             marker=next_marker,
