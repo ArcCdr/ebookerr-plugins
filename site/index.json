@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-07T15:48:24Z",
+  "generated_at": "2026-12-09T10:00:00Z",
   "plugins": [
     {
       "id": "docx_download_source",
@@ -1914,6 +1914,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.15.3",
+          "published_at": "2026-12-09T09:59:53Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.15.3/komga_sync-1.15.3.zip",
+          "sha256": "08d0a1c33a892ce258fd5ab05b93ce89cbb990b6985c74e00d3147f342c87a50",
+          "size": 60872,
+          "spi_version": "4.1",
+          "min_app_version": "",
+          "changelog": "Its check for reading changes no longer writes an oversized line to ebookerr's log every minute. Needs ebookerr 2.29.4 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.15.2",
           "published_at": "2026-12-07T12:57:23Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.15.2/komga_sync-1.15.2.zip",
@@ -2414,6 +2442,29 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.8.0",
+          "published_at": "2026-12-09T09:59:57Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_cover-1.8.0/llm_cover-1.8.0.zip",
+          "sha256": "f132e69f8a75ffd18cefd5ca660c4ffe93d8bc8797daf5e912624a95cac18b7e",
+          "size": 9137,
+          "spi_version": "4.1",
+          "min_app_version": "",
+          "changelog": "The book page no longer shows an \"Image prompt model\" line, and the Library's \"Image prompt\" filter (yes or no) replaces the \"Image prompt model\" filter and follows your deletions at once. Needs ebookerr 2.29.4 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookImported"
+            ],
+            "deferred": true,
+            "roles": []
+          },
+          "requirements": []
+        },
+        {
           "version": "1.7.0",
           "published_at": "2026-12-04T11:41:13Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_cover-1.7.0/llm_cover-1.7.0.zip",
@@ -2615,6 +2666,29 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.7.0",
+          "published_at": "2026-12-09T10:00:00Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/llm_synopsis-1.7.0/llm_synopsis-1.7.0.zip",
+          "sha256": "ea949b423b265f50916379812d2e7eeb20a8ef2429f12ae508da608c86290711",
+          "size": 6079,
+          "spi_version": "4.1",
+          "min_app_version": "",
+          "changelog": "The book page no longer shows a \"Synopsis model\" line, and the Library's \"Generated synopsis\" filter (yes or no) replaces the \"Synopsis model\" filter and follows your deletions at once. Needs ebookerr 2.29.4 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookImported"
+            ],
+            "deferred": true,
+            "roles": []
+          },
+          "requirements": []
+        },
         {
           "version": "1.6.0",
           "published_at": "2026-12-04T11:41:16Z",

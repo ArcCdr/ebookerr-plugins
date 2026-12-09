@@ -19,6 +19,6 @@
 | EPUB Normalize | `epub_normalize` | EPUB | 2.1.0 | Strip publisher styling that stops your reader applying its own fonts, colours, sizes, spacing and margins. |
 | File metadata sync | `file_meta_sync` | Book | 2.5.0 | Syncs sidecar files (cover candidates, synopsis) with the library |
 | Kavita Sync | `kavita_sync` | Book | 1.14.2 | Publishes your books to a Kavita server and reads your reading progress back. |
-| Komga Sync | `komga_sync` | Book | 1.15.2 | Publishes your books to a Komga server and reads your reading progress back. |
-| Cover generator | `llm_cover` | Book | 1.7.0 | Creates candidate covers for a book with image models you run or subscribe to: a language model first writes an image prompt from the opening chapters. |
-| Synopsis generator | `llm_synopsis` | Book | 1.6.0 | Writes a book's synopsis from its opening chapters with a language model you run or subscribe to. |
+| Komga Sync | `komga_sync` | Book | 1.15.3 | Publishes your books to a Komga server and reads your reading progress back. |
+| Cover generator | `llm_cover` | Book | 1.8.0 | Creates candidate covers for a book with image models you run or subscribe to: a language model first writes an image prompt from the opening chapters. |
+| Synopsis generator | `llm_synopsis` | Book | 1.7.0 | Writes a book's synopsis from its opening chapters with a language model you run or subscribe to. |
