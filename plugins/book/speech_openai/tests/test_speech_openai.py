@@ -150,9 +150,11 @@ def test_test_connection_without_a_base_url_is_refused(tmp_path: Path) -> None:
     assert "The speech server did not answer" in message
 
 
-def test_the_model_field_lists_the_servers_models(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_model_field_lists_the_servers_models(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The Model field lists the server's models through model_options."""
-    ctx = object()
+    ctx = _ctx(tmp_path)
     seen: list[tuple[str, str, Any]] = []
 
     def fake_model_options(api: str, base_url: str, ctx_: Any) -> SettingOptions:
@@ -160,12 +162,12 @@ def test_the_model_field_lists_the_servers_models(monkeypatch: pytest.MonkeyPatc
         return SettingOptions(options=("kokoro", "tts-1"))
 
     monkeypatch.setattr(plugin, "model_options", fake_model_options)
-    result = SpeechOpenAiPlugin().setting_options("model", {"base_url": BASE}, ctx)  # type: ignore[arg-type]
+    result = SpeechOpenAiPlugin().setting_options("model", {"base_url": BASE}, ctx)
     assert result == SettingOptions(options=("kokoro", "tts-1"))
     assert seen == [("openai", BASE, ctx)]
 
 
-def test_another_field_lists_nothing() -> None:
+def test_another_field_lists_nothing(tmp_path: Path) -> None:
     """A field other than Model lists no choices."""
-    result = SpeechOpenAiPlugin().setting_options("voices", {}, object())  # type: ignore[arg-type]
+    result = SpeechOpenAiPlugin().setting_options("voices", {}, _ctx(tmp_path))
     assert result.problem == "This field lists no choices."
