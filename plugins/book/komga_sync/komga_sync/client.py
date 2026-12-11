@@ -13,6 +13,7 @@ import json
 import logging
 from collections.abc import Mapping
 from typing import Any, cast
+from urllib.parse import quote
 
 import requests
 from ebookerr_sdk.domain.authors import split_authors
@@ -164,6 +165,55 @@ class RequestsKomgaClient:
             return cast("dict[str, Any]", response.json())
         except ValueError:
             return None
+
+    def create_read_list(self, body: dict[str, Any]) -> tuple[int, dict[str, Any] | None]:
+        """Create a read list (``POST /api/v1/readlists``).
+
+        Args:
+            body: The read list: ``name``, ``summary``, ``ordered`` and ``bookIds``.
+
+        Returns:
+            The HTTP status and the parsed answer (``None`` when the body is not JSON); a 4xx is
+            returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Komga did not answer, or answered 502, 503 or 504.
+        """
+        response = self._request("POST", "/api/v1/readlists", json=body)
+        return response.status_code, self._json(response)
+
+    def update_read_list(
+        self, list_id: str, body: dict[str, Any]
+    ) -> tuple[int, dict[str, Any] | None]:
+        """Replace a read list's fields and books (``PATCH /api/v1/readlists/{id}``).
+
+        Args:
+            list_id: Komga's id of the read list.
+            body: The read list: ``name``, ``summary``, ``ordered`` and ``bookIds``.
+
+        Returns:
+            The HTTP status and the parsed answer (``None`` when there is no JSON body); a 4xx is
+            returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Komga did not answer, or answered 502, 503 or 504.
+        """
+        response = self._request("PATCH", f"/api/v1/readlists/{quote(list_id, safe='')}", json=body)
+        return response.status_code, self._json(response)
+
+    def delete_read_list(self, list_id: str) -> int:
+        """Delete a read list (``DELETE /api/v1/readlists/{id}``).
+
+        Args:
+            list_id: Komga's id of the read list.
+
+        Returns:
+            The HTTP status; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Komga did not answer, or answered 502, 503 or 504.
+        """
+        return self._request("DELETE", f"/api/v1/readlists/{quote(list_id, safe='')}").status_code
 
     def test_connection(self) -> ConnectionTestResult:
         """Probe the server, the API key and the configured library, in that order.

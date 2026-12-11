@@ -15,11 +15,12 @@ RDG-D4).
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
 from ebookerr_sdk.providers.capture_warnings import CaptureWarnings
+from ebookerr_sdk.providers.collections_sync import sync_lists
 from ebookerr_sdk.providers.connection import ProviderUnreachable
 from ebookerr_sdk.providers.link_attempt import LINK_ERROR_FIELD, link_attempt_fields
 from ebookerr_sdk.providers.restore_marker import restore_marker_patch
@@ -27,6 +28,8 @@ from ebookerr_sdk.spi import (
     READ_STATE_FIELDS,
     BookPatch,
     BookView,
+    CollectionSpec,
+    CollectionSyncResult,
     InvocationMode,
     PluginContext,
     PluginEventType,
@@ -40,6 +43,7 @@ from ebookerr_sdk.spi import (
 from ebookerr_sdk.spi.manifest import package_manifest
 
 from komga_sync.client import RequestsKomgaClient
+from komga_sync.collections import komga_list_ops
 from komga_sync.listed_progress import ListedProgress
 from komga_sync.pushed_tags import PushedTags
 from komga_sync.service import KomgaService, SyncResult
@@ -100,6 +104,23 @@ _SCHEMA = SettingsSchema(
 )
 
 
+def _build_client(ctx: PluginContext) -> RequestsKomgaClient:
+    """Build the Komga HTTP client from the plugin context's settings.
+
+    Args:
+        ctx: Plugin invocation context; ``server``, ``api_key`` and ``library_id`` are read fresh.
+
+    Returns:
+        A ``RequestsKomgaClient`` for that server.
+    """
+    settings = ctx.settings
+    return RequestsKomgaClient(
+        settings.get("server") or "",
+        settings.get("api_key") or "",
+        settings.get("library_id") or "",
+    )
+
+
 def _build_service(ctx: PluginContext) -> KomgaService:
     """Factory to build a KomgaService from plugin context settings (injectable for tests).
 
@@ -125,7 +146,7 @@ def _build_service(ctx: PluginContext) -> KomgaService:
     scan_retry_max = int(settings.get("scan_retry_max", 20))
     scan_retry_delay = float(settings.get("scan_retry_delay", 2))
 
-    client = RequestsKomgaClient(server, api_key, library_id)
+    client = _build_client(ctx)
     app_external_url = ctx.app_setting("app_external_url") if hasattr(ctx, "app_setting") else None
     # SPI 2.13: the core answers who owns a Komga id, so a second claimant is left
     # unlinked instead of oscillating metadata with the first (EXP-149).
@@ -658,3 +679,23 @@ class KomgaSyncPlugin:
                 capture=result.capture,
             ),
         )
+
+    def sync_collections(
+        self, lists: Sequence[CollectionSpec], ctx: PluginContext
+    ) -> CollectionSyncResult:
+        """Make Komga hold exactly the given shelves as read lists (``CollectionSyncing``).
+
+        Settings are read fresh and the client is built as for the other calls. Only the read
+        lists this plugin created (kept in its state by shelf key) are ever changed or deleted.
+
+        Args:
+            lists: The shelves to mirror; a key no longer among them deletes its read list.
+            ctx: Plugin invocation context (settings, state, logger).
+
+        Returns:
+            What was created, updated, deleted and skipped, with the reason for every refused shelf.
+
+        Raises:
+            ProviderUnreachable: Komga did not answer, or answered 502, 503 or 504.
+        """
+        return sync_lists(lists, komga_list_ops(_build_client(ctx)), ctx, server="Komga")
