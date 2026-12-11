@@ -29,6 +29,8 @@ immediately, and one ``KavitaService`` is built per call:
 - A reading client's position (RDG-D4) -> ``write_read_state``: one
   ``service.write_position(view, position, expected=...)`` call; its read-back, when there is
   one, becomes a read-state-only patch.
+- A shelf mirror (SPI 4.3) -> ``sync_collections``: the shelves become Kavita reading lists
+  through ``kavita_sync.collections`` and the SDK's ``sync_lists``.
 
 **Settings** (schema-driven, ``plugin.kavita_sync.*``): ``server`` (Kavita base URL),
 ``api_key`` (secret), ``external_url`` (optional, used for deep links, defaults to ``server``),
@@ -54,10 +56,11 @@ for a manual retry — it does not retry itself.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from ebookerr_sdk.providers.collections_sync import sync_lists
 from ebookerr_sdk.providers.connection import ProviderUnreachable
 from ebookerr_sdk.providers.link_attempt import LINK_ERROR_FIELD, link_attempt_fields
 from ebookerr_sdk.providers.restore_marker import restore_marker_patch
@@ -65,6 +68,8 @@ from ebookerr_sdk.spi import (
     READ_STATE_FIELDS,
     BookPatch,
     BookView,
+    CollectionSpec,
+    CollectionSyncResult,
     PluginContext,
     PluginEventType,
     ReadPosition,
@@ -77,6 +82,7 @@ from ebookerr_sdk.spi import (
 from ebookerr_sdk.spi.manifest import package_manifest
 
 from kavita_sync.client import RequestsKavitaClient
+from kavita_sync.collections import kavita_list_ops
 from kavita_sync.service import KavitaService, SyncResult
 
 logger = logging.getLogger(__name__)
@@ -142,6 +148,23 @@ def _configured(ctx: PluginContext) -> bool:
     return bool(ctx.settings.get("server", "") and ctx.settings.get("api_key", ""))
 
 
+def _build_client(ctx: PluginContext) -> RequestsKavitaClient:
+    """Build the Kavita HTTP client from the plugin context's settings.
+
+    Args:
+        ctx: Plugin invocation context; ``server``, ``api_key`` and ``external_url`` are read fresh.
+
+    Returns:
+        A ``RequestsKavitaClient`` for that server.
+    """
+    settings = ctx.settings
+    return RequestsKavitaClient(
+        settings.get("server", ""),
+        settings.get("api_key", ""),
+        external_url=settings.get("external_url"),
+    )
+
+
 def _build_service(
     ctx: PluginContext,
     *,
@@ -158,13 +181,12 @@ def _build_service(
 
     settings = ctx.settings
     server = settings.get("server", "")
-    api_key = settings.get("api_key", "")
     external_url = settings.get("external_url")
     library_path = settings.get("library_path") or None
     scan_retry_max = int(settings.get("scan_retry_max", 20))
     scan_retry_delay = float(settings.get("scan_retry_delay", 2))
 
-    client = RequestsKavitaClient(server, api_key, external_url=external_url)
+    client = _build_client(ctx)
     return KavitaService(
         client,
         enabled=enabled,
@@ -679,3 +701,23 @@ class KavitaSyncPlugin:
                 capture=result.capture,
             ),
         )
+
+    def sync_collections(
+        self, lists: Sequence[CollectionSpec], ctx: PluginContext
+    ) -> CollectionSyncResult:
+        """Make Kavita hold exactly the given shelves as reading lists (``CollectionSyncing``).
+
+        Settings are read fresh and the client is built as for the other calls. Only the reading
+        lists this plugin created (kept in its state by shelf key) are ever changed or deleted.
+
+        Args:
+            lists: The shelves to mirror; a key no longer among them deletes its reading list.
+            ctx: Plugin invocation context (settings, state, logger).
+
+        Returns:
+            What was created, updated, deleted and skipped, with the reason for every refused shelf.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        return sync_lists(lists, kavita_list_ops(_build_client(ctx)), ctx, server="Kavita")

@@ -257,6 +257,160 @@ class RequestsKavitaClient:
             key=lambda pair: pair[1].casefold(),
         )
 
+    @staticmethod
+    def _answer(response: requests.Response) -> dict[str, Any] | None:
+        """Parse an answer as a JSON object; a plain-text body becomes ``{"message": text}``.
+
+        Returns:
+            The JSON object, a ``message`` mapping for a non-empty text answer, or ``None``.
+        """
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return cast("dict[str, Any]", data)
+        text = data if isinstance(data, str) else (response.text or "")
+        return {"message": text.strip()} if text.strip() else None
+
+    def _list_call(
+        self, method: str, path: str, *, body: dict[str, Any] | None = None, **kwargs: Any
+    ) -> requests.Response:
+        """Send one authenticated reading-list request (no raising on 4xx).
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        if body is not None:
+            kwargs["json"] = body
+        return self._send(method, path, headers=self._headers(), **kwargs)
+
+    def create_reading_list(self, title: str) -> tuple[int, dict[str, Any] | None]:
+        """Create a reading list (``POST /api/ReadingList/create``).
+
+        Args:
+            title: The new list's title.
+
+        Returns:
+            The HTTP status and the parsed answer (``None`` when it has no body); a 4xx is
+            returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        response = self._list_call("POST", "/api/ReadingList/create", body={"title": title})
+        return response.status_code, self._answer(response)
+
+    def update_reading_list(self, body: dict[str, Any]) -> tuple[int, dict[str, Any] | None]:
+        """Update a reading list's title and summary (``POST /api/ReadingList/update``).
+
+        Args:
+            body: ``readingListId``, ``title``, ``summary``, ``promoted`` and ``coverImageLocked``.
+
+        Returns:
+            The HTTP status and the parsed answer; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        response = self._list_call("POST", "/api/ReadingList/update", body=body)
+        return response.status_code, self._answer(response)
+
+    def reading_list_items(self, list_id: int) -> tuple[int, list[dict[str, Any]]]:
+        """List a reading list's items in order (``GET /api/ReadingList/items``).
+
+        Args:
+            list_id: Kavita's id of the reading list.
+
+        Returns:
+            The HTTP status and the items (``[]`` unless the answer is a JSON list); a 4xx is
+            returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        response = self._list_call(
+            "GET", "/api/ReadingList/items", params={"readingListId": list_id}
+        )
+        try:
+            data = response.json() if response.status_code == 200 else None
+        except ValueError:
+            data = None
+        items = [i for i in data if isinstance(i, dict)] if isinstance(data, list) else []
+        return response.status_code, items
+
+    def add_reading_list_chapter(self, list_id: int, series_id: int, chapter_id: int) -> int:
+        """Append a chapter to a reading list (``POST /api/ReadingList/update-by-chapter``).
+
+        Args:
+            list_id: Kavita's id of the reading list.
+            series_id: The chapter's series id.
+            chapter_id: The chapter id.
+
+        Returns:
+            The HTTP status; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        body = {"readingListId": list_id, "seriesId": series_id, "chapterId": chapter_id}
+        return self._list_call("POST", "/api/ReadingList/update-by-chapter", body=body).status_code
+
+    def move_reading_list_item(self, list_id: int, item_id: int, from_pos: int, to_pos: int) -> int:
+        """Move an item inside a reading list (``POST /api/ReadingList/update-position``).
+
+        Args:
+            list_id: Kavita's id of the reading list.
+            item_id: The list item's id.
+            from_pos: The item's current position.
+            to_pos: The position to move it to.
+
+        Returns:
+            The HTTP status; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        body = {
+            "readingListId": list_id,
+            "readingListItemId": item_id,
+            "fromPosition": from_pos,
+            "toPosition": to_pos,
+        }
+        return self._list_call("POST", "/api/ReadingList/update-position", body=body).status_code
+
+    def delete_reading_list_item(self, list_id: int, item_id: int) -> int:
+        """Remove an item from a reading list (``POST /api/ReadingList/delete-item``).
+
+        Args:
+            list_id: Kavita's id of the reading list.
+            item_id: The list item's id.
+
+        Returns:
+            The HTTP status; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        body = {"readingListId": list_id, "readingListItemId": item_id}
+        return self._list_call("POST", "/api/ReadingList/delete-item", body=body).status_code
+
+    def delete_reading_list(self, list_id: int) -> int:
+        """Delete a reading list (``DELETE /api/ReadingList``).
+
+        Args:
+            list_id: Kavita's id of the reading list.
+
+        Returns:
+            The HTTP status; a 4xx is returned, not raised.
+
+        Raises:
+            ProviderUnreachable: Kavita did not answer, or answered 502, 503 or 504.
+        """
+        return self._list_call(
+            "DELETE", "/api/ReadingList", params={"readingListId": list_id}
+        ).status_code
+
     def test_connection(self) -> ConnectionTestResult:
         """Probe reachability and token authentication (``DFT-D50``).
 

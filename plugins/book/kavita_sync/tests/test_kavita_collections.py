@@ -110,7 +110,9 @@ def test_a_misplaced_item_is_moved_to_its_index() -> None:
     responses.add(responses.POST, f"{LISTS}/update-position", status=200)
     _sync(_ctx(), _spec())
     moves = [c[2] for c in _calls() if c[1].endswith("update-position")]
-    assert moves == [{"readingListId": 7, "readingListItemId": 2, "fromPosition": 1, "toPosition": 0}]
+    assert moves == [
+        {"readingListId": 7, "readingListItemId": 2, "fromPosition": 1, "toPosition": 0}
+    ]
     assert not [c for c in _calls() if c[1].endswith("update-by-chapter")]
 
 
@@ -126,6 +128,8 @@ def test_an_unwanted_chapter_is_deleted_from_the_list() -> None:
         json=[_item(1, 0, 99), _item(2, 1, 10)],
         status=200,
     )
+    # The second read (after the delete) answers the list without the deleted item.
+    responses.add(responses.GET, f"{LISTS}/items", json=[_item(2, 0, 10)], status=200)
     responses.add(responses.POST, f"{LISTS}/delete-item", status=200)
     _sync(_ctx(), _spec(items=(("10", "1"),)))
     deletes = [c[2] for c in _calls() if c[1].endswith("delete-item")]
