@@ -60,6 +60,9 @@ official = true
 [plugins.rtf_download_source]
 official = true
 
+[plugins.speech_openai]
+official = true
+
 [plugins.text_download_source]
 official = true
 

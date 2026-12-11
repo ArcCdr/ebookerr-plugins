@@ -61,9 +61,7 @@ def test_voices_from_the_setting_need_no_request(tmp_path: Path) -> None:
 @responses.activate
 def test_voices_from_the_server_list(tmp_path: Path) -> None:
     """An empty setting lists the voices the server offers."""
-    responses.add(
-        responses.GET, f"{BASE}/audio/voices", json={"voices": ["af_bella", "am_adam"]}
-    )
+    responses.add(responses.GET, f"{BASE}/audio/voices", json={"voices": ["af_bella", "am_adam"]})
     voices = SpeechOpenAiPlugin().voices(_ctx(tmp_path))
     assert [v.id for v in voices] == ["af_bella", "am_adam"]
     assert responses.calls[0].request.headers["Authorization"] == "Bearer secret"
@@ -82,9 +80,7 @@ def test_voices_fall_back_to_the_defaults_when_the_server_lists_none(tmp_path: P
 def test_synthesize_posts_the_request_and_returns_the_audio(tmp_path: Path) -> None:
     """Synthesis posts the OpenAI body with the chosen format and returns the audio."""
     _answer_check()
-    responses.add(
-        responses.POST, f"{BASE}/audio/speech", body=b"OggS", content_type="audio/ogg"
-    )
+    responses.add(responses.POST, f"{BASE}/audio/speech", body=b"OggS", content_type="audio/ogg")
     audio = SpeechOpenAiPlugin().synthesize(
         "Hello there.", "nova", 1.25, _ctx(tmp_path, format="opus")
     )
@@ -104,9 +100,7 @@ def test_synthesize_posts_the_request_and_returns_the_audio(tmp_path: Path) -> N
 def test_an_unknown_format_setting_synthesizes_mp3(tmp_path: Path) -> None:
     """A format outside the supported three falls back to MP3."""
     _answer_check()
-    responses.add(
-        responses.POST, f"{BASE}/audio/speech", body=b"ID3", content_type="audio/mpeg"
-    )
+    responses.add(responses.POST, f"{BASE}/audio/speech", body=b"ID3", content_type="audio/mpeg")
     audio = SpeechOpenAiPlugin().synthesize("Hi.", "nova", 1.0, _ctx(tmp_path, format="flac"))
     assert audio.media_type == "audio/mpeg"
     assert json.loads(responses.calls[-1].request.body)["response_format"] == "mp3"
@@ -135,9 +129,7 @@ def test_synthesize_without_a_server_or_model_is_refused(
 def test_test_connection_reports_the_voice_count(tmp_path: Path) -> None:
     """A live server answers the success line with its voice count."""
     _answer_check()
-    responses.add(
-        responses.GET, f"{BASE}/audio/voices", json={"voices": ["af_bella", "am_adam"]}
-    )
+    responses.add(responses.GET, f"{BASE}/audio/voices", json={"voices": ["af_bella", "am_adam"]})
     ok, message = SpeechOpenAiPlugin().test_connection(_ctx(tmp_path))
     assert (ok, message) == (True, "The speech server answers and offers 2 voice(s).")
 

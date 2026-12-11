@@ -1,0 +1,2 @@
+== 1.0.0 ==
+Reads your books aloud in ebookerr's reader with the voices of a speech server that speaks the OpenAI audio API, such as a local Kokoro server. Needs ebookerr 2.31.0 or later.
