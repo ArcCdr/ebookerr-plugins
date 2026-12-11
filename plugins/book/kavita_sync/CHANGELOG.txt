@@ -1,3 +1,6 @@
+== 1.15.0 ==
+Mirrored shelves: a shelf you show on Kavita becomes a Kavita reading list, kept in ebookerr's order and refreshed a minute after each change; reading lists you made yourself are never touched. Needs ebookerr 2.32.0 or later.
+
 == 1.14.2 ==
 Kavita no longer stores your place on an earlier chapter after a book grows: ebookerr asks Kavita to rescan the series first and waits for it, and skips the book for one sync if Kavita is not ready. Needs ebookerr 2.29.3 or later.
 
