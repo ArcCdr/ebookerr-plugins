@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 import responses
 from ebookerr_sdk.providers.connection import ProviderUnreachable
-from ebookerr_sdk.spi import CollectionItem, CollectionSpec
+from ebookerr_sdk.spi import CollectionItem, CollectionSpec, CollectionSyncResult
 from ebookerr_sdk.testing import FakeContext
 from kavita_sync.plugin import KavitaSyncPlugin
 
@@ -42,7 +42,7 @@ def _item(item_id: int, order: int, chapter_id: int) -> dict[str, Any]:
     return {"id": item_id, "order": order, "chapterId": chapter_id, "seriesId": 1}
 
 
-def _sync(ctx: FakeContext, *specs: CollectionSpec):  # noqa: ANN202 - the SDK result type
+def _sync(ctx: FakeContext, *specs: CollectionSpec) -> CollectionSyncResult:
     """Run the plugin's ``sync_collections`` for *specs*."""
     return KavitaSyncPlugin().sync_collections(list(specs), ctx)
 

@@ -7,7 +7,7 @@ import json
 import pytest
 import responses
 from ebookerr_sdk.providers.connection import ProviderUnreachable
-from ebookerr_sdk.spi import CollectionItem, CollectionSpec
+from ebookerr_sdk.spi import CollectionItem, CollectionSpec, CollectionSyncResult
 from ebookerr_sdk.testing import FakeContext
 from komga_sync.plugin import KomgaSyncPlugin
 
@@ -34,7 +34,7 @@ def _spec(
     )
 
 
-def _sync(ctx: FakeContext, *specs: CollectionSpec):  # noqa: ANN202 - the SDK result type
+def _sync(ctx: FakeContext, *specs: CollectionSpec) -> CollectionSyncResult:
     """Run the plugin's ``sync_collections`` for *specs*."""
     return KomgaSyncPlugin().sync_collections(list(specs), ctx)
 
