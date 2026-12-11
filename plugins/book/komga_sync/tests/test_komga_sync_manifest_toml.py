@@ -34,6 +34,7 @@ def test_the_manifest_declares_the_library_server_role() -> None:
         "public_url_setting": "external_url",
         "live_read_state": True,
         "write_read_state": True,
+        "collections": True,
     }
 
     # Verify legacy top-level keys are gone
@@ -43,7 +44,7 @@ def test_the_manifest_declares_the_library_server_role() -> None:
     assert "reader_url_template" not in data or data.get("reader_url_template") is None
 
     # Verify SPI version
-    assert data["spi_version"] == "4.1"
+    assert data["spi_version"] == "4.3"
 
 
 def test_the_manifest_declares_the_read_state_write_through() -> None:
@@ -52,7 +53,14 @@ def test_the_manifest_declares_the_read_state_write_through() -> None:
     role = manifest.roles.library_server
     assert role is not None
     assert role.write_read_state is True
-    assert manifest.spi_version == "4.1"
+    assert manifest.spi_version == "4.3"
+
+
+def test_the_manifest_declares_the_collections_capability() -> None:
+    """The parsed manifest declares collections, so the core mirrors shelves here."""
+    role = KomgaSyncPlugin.manifest.roles.library_server
+    assert role is not None
+    assert role.collections is True
 
 
 def test_the_library_id_lists_its_choices() -> None:
