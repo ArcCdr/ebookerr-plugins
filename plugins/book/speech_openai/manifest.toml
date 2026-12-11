@@ -1,0 +1,55 @@
+id = "speech_openai"
+name = "Speech (OpenAI-compatible)"
+version = "1.0.0"
+type = "book"
+spi_version = "4.2"
+description = "Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API."
+priority = 500
+events = []
+testable = true
+icon = "record_voice_over"
+author = "ArcCdr"
+license = "MIT"
+homepage = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/speech_openai"
+source = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/speech_openai"
+issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
+entrypoint = "entrypoint.py"
+
+[roles.speech]
+
+[settings_schema]
+summary = "{model|No model set} · {format}"
+
+[[settings_schema.fields]]
+key = "base_url"
+type = "url"
+label = "Base URL"
+default = "http://127.0.0.1:8880/v1"
+required = true
+credential = true
+help = "The OpenAI-compatible API base, ending before /audio/speech. An API key, if the server needs one, goes in Settings → Credentials as \"API key (Bearer)\" for this host."
+
+[[settings_schema.fields]]
+key = "model"
+type = "string"
+label = "Model"
+default = "tts-1"
+required = true
+options_from = ["base_url"]
+help = "Pick a model the server lists, or type its name, for example kokoro or tts-1."
+
+[[settings_schema.fields]]
+key = "voices"
+type = "string"
+label = "Voices"
+default = ""
+help = "The voices to offer, separated by commas, for example alloy, nova. Leave empty to offer the voices the server lists."
+
+[[settings_schema.fields]]
+key = "format"
+type = "string"
+label = "Audio format"
+default = "mp3"
+options = ["mp3", "opus", "wav"]
+options_strict = true
+help = "MP3 plays everywhere; Opus is smaller; WAV is uncompressed."
