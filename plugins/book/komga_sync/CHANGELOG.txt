@@ -1,3 +1,6 @@
+== 1.16.0 ==
+Mirrored shelves: a shelf you show on Komga becomes a Komga read list, kept in ebookerr's order and refreshed a minute after each change; lists you made yourself are never touched, and an account without Komga's admin role is told it cannot hold them. Needs ebookerr 2.32.0 or later.
+
 == 1.15.3 ==
 Its check for reading changes no longer writes an oversized line to ebookerr's log every minute. Needs ebookerr 2.29.4 or later.
 
