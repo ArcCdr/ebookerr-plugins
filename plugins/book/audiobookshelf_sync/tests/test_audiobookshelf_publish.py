@@ -424,3 +424,45 @@ def test_an_unreachable_server_is_an_endpoint_unreachable(tmp_path: Path) -> Non
     with pytest.raises(EndpointUnreachable):
         AudiobookshelfSyncPlugin().publish_audiobook(_publication(tmp_path), ctx)
     assert ctx.circuit.failed == ["host:abs.test"]
+
+
+@responses.activate
+def test_a_publication_says_what_it_uploaded_and_found(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The upload and the lookup each leave one INFO line naming the book."""
+    _answer_check()
+    _answer_upload()
+    _answer_search(_hit("it8", "Author/Series/Title"))
+    _answer_item("it8", "Author/Series/Title", (0.0, 600.0))
+    caplog.set_level(logging.INFO)
+    AudiobookshelfSyncPlugin().publish_audiobook(_publication(tmp_path), _ctx(tmp_path))
+    lines = [(r.levelno, r.getMessage()) for r in caplog.records]
+    assert (
+        logging.INFO,
+        'Audiobook uploaded to Audiobookshelf: "Title" (book_id=b1, 3 file(s))',
+    ) in lines
+    assert (
+        logging.INFO,
+        'Audiobookshelf lists "Title" (book_id=b1, item_id=it8, 2 track(s))',
+    ) in lines
+    assert KEY not in caplog.text
+
+
+@responses.activate
+def test_an_item_not_listed_yet_says_why_the_result_is_empty(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An empty lookup explains itself at INFO, naming the book and the number of tries."""
+    _answer_check()
+    _answer_search()
+    caplog.set_level(logging.INFO)
+    AudiobookshelfSyncPlugin().publish_audiobook(
+        _publication(tmp_path, upload=False), _ctx(tmp_path)
+    )
+    assert any(
+        r.levelno == logging.INFO
+        and r.getMessage()
+        == 'Audiobookshelf does not list "Title" (book_id=b1) after 6 tries; looked up again later'
+        for r in caplog.records
+    )
