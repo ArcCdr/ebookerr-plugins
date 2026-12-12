@@ -2,7 +2,7 @@ id = "speech_openai"
 name = "Speech (OpenAI-compatible)"
 version = "1.0.0"
 type = "book"
-spi_version = "4.2"
+spi_version = "4.4"
 description = "Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API."
 priority = 500
 events = []
@@ -16,6 +16,8 @@ issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
 entrypoint = "entrypoint.py"
 
 [roles.speech]
+capabilities = ["styles"]
+capability_settings = { styles = "styles" }
 
 [settings_schema]
 summary = "{model|No model set} · {format}"
@@ -28,6 +30,7 @@ default = "http://127.0.0.1:8880/v1"
 required = true
 credential = true
 help = "The OpenAI-compatible API base, ending before /audio/speech. An API key, if the server needs one, goes in Settings → Credentials as \"API key (Bearer)\" for this host."
+group = "Server"
 
 [[settings_schema.fields]]
 key = "model"
@@ -37,13 +40,7 @@ default = "tts-1"
 required = true
 options_from = ["base_url"]
 help = "Pick a model the server lists, or type its name, for example kokoro or tts-1."
-
-[[settings_schema.fields]]
-key = "voices"
-type = "string"
-label = "Voices"
-default = ""
-help = "The voices to offer, separated by commas, for example alloy, nova. Leave empty to offer the voices the server lists."
+group = "Server"
 
 [[settings_schema.fields]]
 key = "format"
@@ -53,3 +50,40 @@ default = "mp3"
 options = ["mp3", "opus", "wav"]
 options_strict = true
 help = "MP3 plays everywhere; Opus is smaller; WAV is uncompressed."
+group = "Server"
+
+[[settings_schema.fields]]
+key = "voices"
+type = "string"
+label = "Voices"
+default = ""
+help = "The voices to offer, separated by commas, for example alloy, nova. Leave empty to offer the voices the server lists."
+group = "Voices"
+
+[[settings_schema.fields]]
+key = "voice_details"
+type = "textarea"
+label = "Voice details"
+default = ""
+help = "One line per voice: id = gender, age, accent, trait, … — for example `bella = female, young_adult, American, warm`."
+group = "Voices"
+
+[[settings_schema.fields]]
+key = "styles"
+type = "string"
+label = "Styles"
+default = "off"
+options = ["off", "instructions"]
+options_strict = true
+help = "Send the narration's style — whisper, sad, tense… — as the request's instructions; servers such as gpt-4o-mini-tts and Qwen3-TTS follow them."
+group = "Expression"
+
+[[settings_schema.fields]]
+key = "instructions_field"
+type = "string"
+label = "Instructions field"
+default = "instructions"
+options = ["instructions", "instruct"]
+options_strict = true
+help = "`instruct` for mlx-audio."
+group = "Expression"

@@ -45,7 +45,7 @@ def test_manifest_declares_a_speech_book_plugin() -> None:
     assert manifest.id == "speech_openai"
     assert manifest.plugin_type is PluginType.BOOK
     assert manifest.roles.speech is True
-    assert manifest.spi_version == "4.2"
+    assert manifest.spi_version == "4.4"
     assert manifest.version == "1.0.0"
 
 
