@@ -1,6 +1,8 @@
 """The Audiobookshelf Sync plugin: publishes the audiobooks ebookerr prepares to Audiobookshelf.
 
-A Book plugin holding ``[roles.audiobook_server]``. It lists the server's book libraries and their
+A Book plugin holding ``[roles.audiobook_server]``. It also reads and writes the signed-in user's
+listening place (``GET /api/me/progress``, ``PATCH /api/me/progress/<id>``) and removes an audiobook
+with its files (``DELETE /api/items/<id>?hard=1``). It lists the server's book libraries and their
 folders for the settings (Library and Folder fields), tests the connection, and publishes one
 audiobook: a single multipart ``POST /api/upload`` with the book's fields, ``overwrite=1``, the
 chapters' MP3 files named ``01 - <title>.mp3``… (the order the server plays them in) and the
@@ -23,7 +25,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import ExitStack
 from pathlib import Path
 from typing import IO, Any
@@ -47,6 +49,7 @@ from ebookerr_sdk.generation.client import (
 from ebookerr_sdk.generation.support import guarded_call, hold_configuration
 from ebookerr_sdk.spi import (
     MAX_SETTING_OPTIONS,
+    AudiobookPlace,
     AudiobookPublication,
     AudiobookPublished,
     PluginContext,
@@ -305,7 +308,7 @@ def _pause(ctx: PluginContext, seconds: float) -> None:
 
 
 class AudiobookshelfSyncPlugin:
-    """Publishes audiobooks to an Audiobookshelf server and looks the published item up."""
+    """Publishes audiobooks to an Audiobookshelf server, syncs places and removes audiobooks."""
 
     manifest = package_manifest(__file__)
 
@@ -420,6 +423,115 @@ class AudiobookshelfSyncPlugin:
             return _look_up(server, publication, library, ctx)
 
         return guarded_call(ctx, base_url, publish, check=server.ping)
+
+    def audiobook_places(self, item_ids: Sequence[str], ctx: PluginContext) -> list[AudiobookPlace]:
+        """Read the signed-in user's place in each given item (one ``GET /api/me/progress``).
+
+        Args:
+            item_ids: The server's item ids of the published audiobooks.
+            ctx: The call's context; reads ``base_url``.
+
+        Returns:
+            One place per given item the server holds progress for, in the server's order; the
+            position is ``currentTime`` in milliseconds and ``updated_ms`` is ``lastUpdate``.
+
+        Raises:
+            GenerationHeld: The address is missing, or the server refused the key or the address.
+            EndpointUnreachable: The server did not answer.
+            EndpointError: The server answered an error.
+        """
+        if not item_ids:
+            return []
+        server, base_url = self._connect(ctx)
+        wanted = set(item_ids)
+
+        def read() -> list[AudiobookPlace]:
+            """Keep the progress records of the wanted items."""
+            answer = _body(server.request("GET", "/api/me/progress"))
+            records = answer if isinstance(answer, list) else []
+            return [
+                AudiobookPlace(
+                    item_id=record["libraryItemId"],
+                    position_ms=round(float(record.get("currentTime") or 0) * 1000),
+                    finished=bool(record.get("isFinished")),
+                    updated_ms=int(record.get("lastUpdate") or 0),
+                )
+                for record in records
+                if isinstance(record, dict) and record.get("libraryItemId") in wanted
+            ]
+
+        return guarded_call(ctx, base_url, read, check=server.ping)
+
+    def set_audiobook_place(self, place: AudiobookPlace, ctx: PluginContext) -> None:
+        """Write the user's place in one item (``PATCH /api/me/progress/<id>``).
+
+        The body holds ``currentTime`` (seconds) and ``lastUpdate`` only: ``isFinished: false``
+        would reset the server's time, so it is never sent.
+
+        Args:
+            place: The item's id, the position in milliseconds and the time of the change.
+            ctx: The call's context; reads ``base_url``.
+
+        Raises:
+            GenerationHeld: The address is missing, or the server refused the key or the address.
+            EndpointUnreachable: The server did not answer.
+            EndpointError: The server answered an error.
+        """
+        server, base_url = self._connect(ctx)
+        body = {"currentTime": place.position_ms / 1000, "lastUpdate": place.updated_ms}
+        guarded_call(
+            ctx,
+            base_url,
+            lambda: server.request("PATCH", f"/api/me/progress/{place.item_id}", json=body),
+            check=server.ping,
+        )
+
+    def remove_audiobook(self, item_id: str, ctx: PluginContext) -> None:
+        """Delete the item and its files from the server (``DELETE /api/items/<id>?hard=1``).
+
+        Args:
+            item_id: The server's item id.
+            ctx: The call's context; reads ``base_url``.
+
+        Raises:
+            GenerationHeld: The address is missing, or the server refused the key or the address.
+            EndpointUnreachable: The server did not answer.
+            EndpointError: The server answered an error. An item the server does not know (404)
+                counts as removed.
+        """
+        server, base_url = self._connect(ctx)
+        guarded_call(
+            ctx,
+            base_url,
+            lambda: server.request(
+                "DELETE", f"/api/items/{item_id}", params={"hard": "1"}, allow_missing=True
+            ),
+            check=server.ping,
+        )
+        ctx.logger.info("Audiobook removed from Audiobookshelf (item_id=%s)", item_id)
+
+    def _connect(self, ctx: PluginContext) -> tuple[_Server, str]:
+        """Open the server named by ``base_url``, holding the endpoint when it cannot be used.
+
+        Args:
+            ctx: The call's context.
+
+        Returns:
+            The server and its address.
+
+        Raises:
+            GenerationHeld: The address is missing or has no host.
+        """
+        base_url = _setting(ctx, "base_url")
+        manifest = self.manifest
+        if not base_url:
+            raise hold_configuration(
+                ctx, manifest.id, manifest.name, "set the Audiobookshelf server address first"
+            )
+        try:
+            return _Server(base_url, ctx.auth_headers(base_url)), base_url
+        except EndpointMisconfigured as err:
+            raise hold_configuration(ctx, manifest.id, manifest.name, err.reason) from err
 
 
 def _upload(

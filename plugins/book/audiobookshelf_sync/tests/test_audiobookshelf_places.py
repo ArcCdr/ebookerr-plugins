@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -120,17 +121,27 @@ def test_remove_of_a_refused_key_is_an_error(tmp_path: Path) -> None:
         AudiobookshelfSyncPlugin().remove_audiobook("li-a", _ctx(tmp_path))
 
 
-@pytest.mark.parametrize("operation", ["places", "set", "remove"])
+def _read_places(ctx: FakeContext) -> object:
+    """Call ``audiobook_places`` with one item."""
+    return AudiobookshelfSyncPlugin().audiobook_places(["li-a"], ctx)
+
+
+def _write_place(ctx: FakeContext) -> object:
+    """Call ``set_audiobook_place`` with one place."""
+    return AudiobookshelfSyncPlugin().set_audiobook_place(AudiobookPlace("li-a", 1, False, 2), ctx)
+
+
+def _remove(ctx: FakeContext) -> object:
+    """Call ``remove_audiobook`` with one item."""
+    return AudiobookshelfSyncPlugin().remove_audiobook("li-a", ctx)
+
+
+@pytest.mark.parametrize("operation", [_read_places, _write_place, _remove])
 @responses.activate
-def test_a_missing_address_holds_the_endpoint(tmp_path: Path, operation: str) -> None:
+def test_a_missing_address_holds_the_endpoint(
+    tmp_path: Path, operation: Callable[[FakeContext], object]
+) -> None:
     """Without a server address each operation asks for it and sends nothing."""
-    plugin = AudiobookshelfSyncPlugin()
-    ctx = _ctx(tmp_path, base_url="")
     with pytest.raises(GenerationHeld):
-        if operation == "places":
-            plugin.audiobook_places(["li-a"], ctx)
-        elif operation == "set":
-            plugin.set_audiobook_place(AudiobookPlace("li-a", 1, False, 2), ctx)
-        else:
-            plugin.remove_audiobook("li-a", ctx)
+        operation(_ctx(tmp_path, base_url=""))
     assert len(responses.calls) == 0
