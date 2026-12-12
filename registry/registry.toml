@@ -51,6 +51,9 @@ official = true
 [plugins.my_literotica]
 official = true
 
+[plugins.narration_openai]
+official = true
+
 [plugins.patreon_stories]
 official = true
 

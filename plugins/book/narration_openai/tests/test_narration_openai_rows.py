@@ -92,7 +92,7 @@ def _build_epub(root: Path) -> Path:
 
 
 class Book:
-    """The built EPUB with each chapter's key and speech map, computed independently of the plugin."""
+    """The built EPUB with each chapter's key and speech map, computed apart from the plugin."""
 
     def __init__(self, root: Path) -> None:
         """Build the EPUB under *root* and read its two chapters' keys and maps."""
@@ -296,7 +296,7 @@ def test_the_first_chapter_is_analysed_and_the_next_one_deferred(
 def test_a_current_first_chapter_leaves_the_second_to_analyse_and_nothing_to_defer(
     monkeypatch: pytest.MonkeyPatch, ctx: FakeContext, book: Book, tmp_path: Path
 ) -> None:
-    """With chapter one's asset current, chapter two is analysed, the known cast is sent, no defer."""
+    """With chapter one current, chapter two is analysed with the known cast; nothing is queued."""
     known = Cast(
         members=(
             CastMember(id="anna", name="Anna", profile=VoiceProfile(gender="female"), lines=1),

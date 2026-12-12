@@ -81,6 +81,7 @@ mypy_path = [
     "plugins/catalog/my_literotica",
     "plugins/catalog/patreon_stories",
     "plugins/book/speech_openai",
+    "plugins/book/narration_openai",
 ]
 
 [[tool.mypy.overrides]]
