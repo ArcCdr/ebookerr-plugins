@@ -8,6 +8,9 @@ base_url = "https://github.com/ArcCdr/ebookerr-plugins/releases/download"
 
 # starter = true: offered pre-selected on a fresh install's first run (CAP-D19).
 
+[plugins.audiobookshelf_sync]
+official = true
+
 [plugins.docx_download_source]
 official = true
 

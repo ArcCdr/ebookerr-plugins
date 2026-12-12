@@ -1,0 +1,2 @@
+== 1.0.0 ==
+Publishes the audiobooks ebookerr prepares to an Audiobookshelf server and keeps your listening and reading place in sync both ways. Needs ebookerr 2.32.1 or later.

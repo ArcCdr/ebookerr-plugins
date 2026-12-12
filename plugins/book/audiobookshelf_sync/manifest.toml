@@ -1,0 +1,49 @@
+id = "audiobookshelf_sync"
+name = "Audiobookshelf Sync"
+version = "1.0.0"
+type = "book"
+spi_version = "4.4"
+description = "Publishes the audiobooks ebookerr prepares to your Audiobookshelf server and keeps your place in sync both ways, so its apps — on CarPlay and Android Auto too — resume where you stopped reading."
+priority = 500
+events = []
+testable = true
+run_timeout_s = 1800
+icon = "headphones"
+author = "ArcCdr"
+license = "MIT"
+homepage = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/audiobookshelf_sync"
+source = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/audiobookshelf_sync"
+issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
+entrypoint = "entrypoint.py"
+
+[roles.audiobook_server]
+
+[settings_schema]
+summary = "{base_url|No Audiobookshelf address}"
+
+[[settings_schema.fields]]
+key = "base_url"
+type = "url"
+label = "Server address"
+default = ""
+required = true
+help = "Your Audiobookshelf address; its API key goes in Settings → Credentials as \"API key (Bearer)\" for this host."
+credential = true
+
+[[settings_schema.fields]]
+key = "library"
+type = "string"
+label = "Library"
+default = ""
+required = true
+options_from = ["base_url"]
+help = "The book library the audiobooks are published to."
+
+[[settings_schema.fields]]
+key = "folder"
+type = "string"
+label = "Folder"
+default = ""
+required = true
+options_from = ["base_url", "library"]
+help = "The library folder the audiobooks are uploaded into."
