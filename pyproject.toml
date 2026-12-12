@@ -9,7 +9,7 @@
 # tests/unit/test_toolchain_pins.py keeps the two equal).
 name = "ebookerr-plugins"
 version = "0"
-requires-python = ">=3.11.5"
+requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
@@ -63,7 +63,7 @@ convention = "google"
 "tests/**" = ["S101", "S104", "S105", "S106", "S310", "S314", "DTZ", "D"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 strict = true
 files = ["."]
 exclude = ['/tests/', '^tests/', '/entrypoint\.py$', '^conftest\.py$', '^\.venv/']
