@@ -46,8 +46,15 @@ def test_manifest_declares_the_styles_capability() -> None:
     """The manifest speaks SPI 4.4 and offers styles through the Styles setting."""
     manifest = SpeechOpenAiPlugin.manifest
     assert manifest.spi_version == "4.4"
-    assert manifest.roles.speech_capabilities == frozenset({"styles"})
-    assert dict(manifest.roles.speech_capability_settings) == {"styles": "styles"}
+    assert manifest.roles.speech_capabilities == frozenset(
+        {"design", "clone", "styles", "styles_with_reference"}
+    )
+    assert dict(manifest.roles.speech_capability_settings) == {
+        "design": "design_model",
+        "clone": "clone_model",
+        "styles": "styles",
+        "styles_with_reference": "styles_with_reference",
+    }
 
 
 @pytest.mark.parametrize(

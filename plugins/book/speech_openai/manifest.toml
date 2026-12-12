@@ -16,8 +16,8 @@ issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
 entrypoint = "entrypoint.py"
 
 [roles.speech]
-capabilities = ["styles"]
-capability_settings = { styles = "styles" }
+capabilities = ["design", "clone", "styles", "styles_with_reference"]
+capability_settings = { design = "design_model", clone = "clone_model", styles = "styles", styles_with_reference = "styles_with_reference" }
 
 [settings_schema]
 summary = "{model|No model set} · {format}"
@@ -87,3 +87,46 @@ options = ["instructions", "instruct"]
 options_strict = true
 help = "`instruct` for mlx-audio."
 group = "Expression"
+
+[[settings_schema.fields]]
+key = "styles_with_reference"
+type = "bool"
+label = "Styles with saved voices"
+default = false
+help = "The clone model follows instructions too (CosyVoice, IndexTTS2); Qwen3-TTS Base does not."
+group = "Expression"
+
+[[settings_schema.fields]]
+key = "design_model"
+type = "string"
+label = "Design model"
+default = ""
+options_from = ["base_url"]
+help = "A model that makes voices from a description, such as Qwen3-TTS VoiceDesign; empty: no voice design."
+group = "Voice design"
+
+[[settings_schema.fields]]
+key = "clone_model"
+type = "string"
+label = "Clone model"
+default = ""
+options_from = ["base_url"]
+help = "A model that speaks with a saved voice's clip, such as Qwen3-TTS Base; empty: no saved voices."
+group = "Voice design"
+
+[[settings_schema.fields]]
+key = "timing_url"
+type = "url"
+label = "Word timing URL"
+default = ""
+credential = true
+help = "The base of an OpenAI-compatible transcription endpoint, ending before /audio/transcriptions, that times each spoken word for the reader's highlight. Empty: the word timing is estimated."
+group = "Word timing"
+
+[[settings_schema.fields]]
+key = "timing_model"
+type = "string"
+label = "Word timing model"
+default = "whisper-1"
+help = "The transcription model that times the words."
+group = "Word timing"

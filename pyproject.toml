@@ -84,5 +84,5 @@ mypy_path = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["pymupdf", "docx", "striprtf.*", "tinycss2.*", "fanficfare", "fanficfare.*", "html5lib.*"]
+module = ["pymupdf", "docx", "striprtf.*", "tinycss2.*", "fanficfare", "fanficfare.*", "html5lib.*", "uniseg.*"]
 ignore_missing_imports = true

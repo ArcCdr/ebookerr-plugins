@@ -49,7 +49,7 @@ def _answer_check() -> None:
 
 
 def test_the_manifest_declares_the_four_speech_capabilities() -> None:
-    """The manifest offers design, clone, styles and styles with a reference, each with its setting."""
+    """The manifest offers the four capabilities, each with its setting."""
     roles = SpeechOpenAiPlugin.manifest.roles
     assert roles.speech_capabilities == frozenset(
         {"design", "clone", "styles", "styles_with_reference"}
@@ -74,7 +74,7 @@ def test_the_plugin_implements_voice_designing() -> None:
 def test_design_voice_sends_the_design_model_and_the_profile_as_instructions(
     tmp_path: Path,
 ) -> None:
-    """The design request carries the design model, the first voice and the composed instructions."""
+    """The design request carries the design model, first voice and composed instructions."""
     _answer_check()
     responses.add(responses.POST, f"{BASE}/audio/speech", body=b"ID3", content_type="audio/mpeg")
     profile = VoiceProfile(
@@ -115,7 +115,7 @@ def test_design_voice_without_a_design_model_is_refused(tmp_path: Path) -> None:
 
 @responses.activate
 def test_a_reference_synthesizes_with_the_clone_model(tmp_path: Path) -> None:
-    """A saved voice's clip rides as ref_audio and ref_text on the clone model, with no instructions."""
+    """A saved voice's clip rides as ref_audio and ref_text on the clone model."""
     _answer_check()
     responses.add(responses.POST, f"{BASE}/audio/speech", body=b"ID3", content_type="audio/mpeg")
     reference = VoiceReference(data=b"clip", media_type="audio/wav", text="Hello there")
@@ -166,7 +166,7 @@ def test_no_reference_keeps_the_main_model(tmp_path: Path) -> None:
 
 @responses.activate
 def test_marks_come_from_the_aligned_transcription(tmp_path: Path) -> None:
-    """With a timing URL, the audio is transcribed and its marks align the heard words to the text."""
+    """With a timing URL, the marks align the transcription's words to the text."""
     _answer_check()
     responses.add(responses.POST, f"{BASE}/audio/speech", body=b"ID3", content_type="audio/mpeg")
     responses.add(
