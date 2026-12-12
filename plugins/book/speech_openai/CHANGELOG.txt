@@ -1,2 +1,5 @@
+== 1.1.0 ==
+Speech (OpenAI-compatible) lists each voice's gender, age, accent and traits, sends a narration style as instructions, designs new voices and speaks with saved voices on servers that can (such as Qwen3-TTS), and can time each word through a transcription server. Needs ebookerr 2.32.1 or later.
+
 == 1.0.0 ==
 Reads your books aloud in ebookerr's reader with the voices of a speech server that speaks the OpenAI audio API, such as a local Kokoro server. Needs ebookerr 2.31.0 or later.

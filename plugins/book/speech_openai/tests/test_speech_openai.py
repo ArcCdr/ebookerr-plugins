@@ -46,7 +46,7 @@ def test_manifest_declares_a_speech_book_plugin() -> None:
     assert manifest.plugin_type is PluginType.BOOK
     assert manifest.roles.speech is True
     assert manifest.spi_version == "4.4"
-    assert manifest.version == "1.0.0"
+    assert manifest.version == "1.1.0"
 
 
 @responses.activate
