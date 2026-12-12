@@ -18,6 +18,8 @@ from typing import Any
 from ebookerr_sdk.speech import NARRATOR, Cast, CastMember, Direction, Pronunciation, SpeechUnit
 from ebookerr_sdk.spi import AGES, GENDERS, STYLE_TAGS, VoiceProfile
 
+from narration_openai.cast_merge import merge_with_ids
+
 DEFAULT_PROMPT = (
     "You direct an audiobook. You receive one part of a chapter as numbered units, one per line "
     'as "<number>: <text>"; a unit marked [quote] is spoken inside quotation marks.\n'
@@ -35,7 +37,6 @@ DEFAULT_PROMPT = (
 )
 """The instructions the model receives with each piece of a chapter (the ``prompt`` setting)."""
 
-_MAX_MEMBERS = 200
 _MAX_PRONUNCIATIONS = 100
 _MAX_SUMMARY = 1200
 _MAX_PAUSE_MS = 3000
@@ -115,36 +116,6 @@ def spoken_units(units: Sequence[SpeechUnit]) -> list[SpeechUnit]:
     return [unit for unit in units if unit.say.strip()]
 
 
-def split_units(units: Sequence[SpeechUnit], max_words: int) -> list[list[SpeechUnit]]:
-    """Cut a chapter's spoken units into pieces of at most *max_words* spoken words.
-
-    A sentence is never cut: the units of one sentence stay in one piece, so a piece may exceed
-    *max_words* when one sentence alone does.
-
-    Args:
-        units: A chapter's speech units.
-        max_words: The largest piece, in spoken words; below 1 it is taken as 1.
-
-    Returns:
-        The pieces in chapter order; empty when no unit is spoken.
-    """
-    limit = max(1, max_words)
-    pieces: list[list[SpeechUnit]] = []
-    current: list[SpeechUnit] = []
-    words = 0
-    for unit in spoken_units(units):
-        size = len(unit.say.split())
-        # Open a new piece only at a sentence edge, once the current one would overflow.
-        if current and words + size > limit and unit.sentence != current[-1].sentence:
-            pieces.append(current)
-            current, words = [], 0
-        current.append(unit)
-        words += size
-    if current:
-        pieces.append(current)
-    return pieces
-
-
 def _describe(member: CastMember) -> str:
     """Return the one line that tells the model what is known of a character."""
     profile = member.profile
@@ -217,47 +188,32 @@ def _member_id(value: Any) -> str:
     return _ID_CHARS.sub("_", value.strip().lower()).strip("_")[:40]
 
 
-def _merge_member(known: CastMember | None, row: Mapping[str, Any], member_id: str) -> CastMember:
-    """Return the character *row* describes, taking what *row* states over what *known* holds."""
-    old = known.profile if known is not None else VoiceProfile()
+def _found_member(row: Mapping[str, Any], member_id: str) -> CastMember:
+    """Return the character *row* describes, as the model gave it and bounded to the format."""
     gender = row.get("gender")
     age = row.get("age")
-    traits = _texts(row.get("traits"), 8, 30)
     profile = VoiceProfile(
-        gender=gender if gender in GENDERS else old.gender,
-        age=age if age in AGES else old.age,
-        accent=_text(row.get("accent"), 40) or old.accent,
-        traits=traits or old.traits,
-        description=_text(row.get("description"), 500) or old.description,
-        language=old.language,
+        gender=gender if gender in GENDERS else "",
+        age=age if age in AGES else "",
+        accent=_text(row.get("accent"), 40),
+        traits=_texts(row.get("traits"), 8, 30),
+        description=_text(row.get("description"), 500),
     )
-    name = _text(row.get("name"), 100) or (known.name if known is not None else member_id)
-    aliases = (known.aliases if known is not None else ()) + _texts(row.get("aliases"), 10, 100)
-    merged = tuple(dict.fromkeys(alias for alias in aliases if alias != name))[:10]
-    return CastMember(
-        id=member_id,
-        name=name,
-        aliases=merged,
-        profile=profile,
-        lines=known.lines if known is not None else 0,
-    )
+    name = _text(row.get("name"), 100) or member_id
+    aliases = tuple(alias for alias in _texts(row.get("aliases"), 10, 100) if alias != name)
+    return CastMember(id=member_id, name=name, aliases=aliases, profile=profile)
 
 
-def _update_cast(cast: Cast, rows: Any) -> Cast:
-    """Return *cast* with the characters of the answer's ``characters`` merged in."""
-    members = {member.id: member for member in cast.members}
-    if isinstance(rows, list):
-        for row in rows:
-            if not isinstance(row, Mapping):
-                continue
-            member_id = _member_id(row.get("id"))
-            if not member_id or member_id == NARRATOR:
-                continue
-            # A new character beyond the cast's bound is left out; a known one is always updated.
-            if member_id not in members and len(members) >= _MAX_MEMBERS:
-                continue
-            members[member_id] = _merge_member(members.get(member_id), row, member_id)
-    return Cast(members=tuple(members.values()), narrator=cast.narrator)
+def _update_cast(cast: Cast, rows: Any) -> tuple[Cast, dict[str, str]]:
+    """Return *cast* with the answer's ``characters`` merged in, and the id each became."""
+    found: list[CastMember] = []
+    for row in rows if isinstance(rows, list) else ():
+        if not isinstance(row, Mapping):
+            continue
+        member_id = _member_id(row.get("id"))
+        if member_id and member_id != NARRATOR:
+            found.append(_found_member(row, member_id))
+    return merge_with_ids(cast, found)
 
 
 def _pause(value: Any) -> int:
@@ -267,8 +223,14 @@ def _pause(value: Any) -> int:
     return max(0, min(_MAX_PAUSE_MS, int(value)))
 
 
-def _directions(rows: Any, units: Mapping[int, SpeechUnit], cast: Cast) -> tuple[Direction, ...]:
-    """Return the valid directions of the answer's ``lines``, one per unit, in unit order."""
+def _directions(
+    rows: Any, units: Mapping[int, SpeechUnit], cast: Cast, ids: Mapping[str, str]
+) -> tuple[Direction, ...]:
+    """Return the valid directions of the answer's ``lines``, one per unit, in unit order.
+
+    A speaker the answer introduced under an id the cast gave another id (a character merged into
+    a known member) is pointed at that member through *ids*.
+    """
     speakers = {NARRATOR, *(member.id for member in cast.members)}
     found: dict[int, Direction] = {}
     for row in rows if isinstance(rows, list) else ():
@@ -276,6 +238,7 @@ def _directions(rows: Any, units: Mapping[int, SpeechUnit], cast: Cast) -> tuple
             continue
         unit = row.get("unit")
         speaker = _member_id(row.get("speaker"))
+        speaker = ids.get(speaker, speaker)
         # A line for a unit the chapter lacks, or for a speaker nobody declared, is dropped.
         if not isinstance(unit, int) or isinstance(unit, bool) or unit not in units:
             continue
@@ -319,14 +282,16 @@ def parse_answer(
         cast: The characters known before this answer.
 
     Returns:
-        The cast with the answer's characters merged in, each attributed quote unit counted into
-        its member's ``lines``; and a dict with ``directions``, ``pronunciations`` and
+        The cast with the answer's characters merged in as
+        :func:`~narration_openai.cast_merge.merge_cast` does (a speaker named by the answer's own
+        id is pointed at the member it merged into), each attributed quote unit counted into its
+        member's ``lines``; and a dict with ``directions``, ``pronunciations`` and
         ``summary``, the fields of a :class:`~ebookerr_sdk.speech.ChapterScript` besides its
         ``chapter`` and ``digest``.
     """
-    updated = _update_cast(cast, answer.get("characters"))
+    updated, ids = _update_cast(cast, answer.get("characters"))
     by_id = {unit.id: unit for unit in units}
-    directions = _directions(answer.get("lines"), by_id, updated)
+    directions = _directions(answer.get("lines"), by_id, updated, ids)
 
     # Count each attributed quote unit once into its character's line total.
     counts: dict[str, int] = {}

@@ -66,8 +66,8 @@ from narration_openai.analysis import (
     DEFAULT_PROMPT,
     build_messages,
     parse_answer,
-    split_units,
 )
+from narration_openai.cast_merge import merge_scripts, pieces
 
 CAST_NAME = "cast"
 """The name of a book's one cast asset."""
@@ -80,12 +80,6 @@ _TIMEOUT_S = 600.0
 
 _DEFAULT_MAX_WORDS = 6000
 """The ``max_words`` setting's default, used when the setting is missing or not a number."""
-
-_MAX_PRONUNCIATIONS = 100
-"""The most pronunciations one chapter script holds."""
-
-_MAX_SUMMARY = 1200
-"""The longest summary a chapter script holds, in characters."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,24 +314,15 @@ class NarrationOpenAiPlugin:
             if count == 1 or count % PROGRESS_REPORT_EVERY == 0:
                 ctx.report(percent, note=note, detail=format_token_count(count))
 
-        fields: dict[str, Any] = {"directions": (), "pronunciations": (), "summary": ""}
-        summaries: list[str] = []
-        for piece in split_units(chapter.smap.units, max_words):
+        parts: list[dict[str, Any]] = []
+        # Piece by piece, the cast carried on: each answer sees the characters found before it.
+        for piece in pieces(chapter.smap.units, max_words):
             messages = build_messages(prompt, cast, piece, view.title or "")
             answer = _ask(ctx, base_url, model, headers, messages, on_token)
             cast, piece_fields = parse_answer(answer, piece, cast)
-            fields["directions"] += piece_fields["directions"]
-            fields["pronunciations"] = _merge_pronunciations(
-                fields["pronunciations"], piece_fields["pronunciations"]
-            )
-            if piece_fields["summary"]:
-                summaries.append(piece_fields["summary"])
+            parts.append(piece_fields)
         script = ChapterScript(
-            chapter=chapter.key,
-            digest=chapter.smap.digest,
-            directions=tuple(sorted(fields["directions"], key=lambda d: d.unit)),
-            pronunciations=fields["pronunciations"],
-            summary=" ".join(summaries)[:_MAX_SUMMARY],
+            chapter=chapter.key, digest=chapter.smap.digest, **merge_scripts(parts)
         )
         ctx.report(100.0 * (chapter.index + 1) / max(1, total), note=note, detail="")
         return script, cast
@@ -436,17 +421,6 @@ def _chapter_asset(chapter: _Chapter, script: ChapterScript) -> AssetWrite:
         data=encode_chapter_script(script),
         meta={"digest": chapter.smap.digest},
     )
-
-
-def _merge_pronunciations(held: Any, new: Any) -> Any:
-    """Return *held* then the rules of *new* whose word is not held yet, at most 100."""
-    seen = {rule.match.lower() for rule in held}
-    merged = list(held)
-    for rule in new:
-        if rule.match.lower() not in seen:
-            seen.add(rule.match.lower())
-            merged.append(rule)
-    return tuple(merged[:_MAX_PRONUNCIATIONS])
 
 
 def _read_asset(ctx: PluginContext, asset: AssetView) -> bytes | None:

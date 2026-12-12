@@ -1,4 +1,4 @@
-"""Tests for the narration merge: chapter pieces, the cast across pieces and chapters, the script."""
+"""Tests for the narration merge: chapter pieces, the cast across pieces and chapters, scripts."""
 
 from __future__ import annotations
 
@@ -163,7 +163,7 @@ def test_a_match_fills_empty_profile_fields_and_never_overwrites_filled_ones() -
 
 
 def test_a_new_character_gets_an_id_from_its_name_and_a_suffix_on_collision() -> None:
-    """A new "Ann" when `ann` exists is `ann_2`; a third is `ann_3`; the id is a slug of the name."""
+    """A new "Ann" when `ann` exists is `ann_2`; an id is a slug of the name."""
     cast = Cast(members=(_member("ann", "Ann Marsh"),))
     found = (
         _member("new_one", "Ann"),
