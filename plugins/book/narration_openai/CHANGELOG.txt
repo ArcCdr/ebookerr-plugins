@@ -1,0 +1,2 @@
+== 1.0.0 ==
+Finds a book's characters and who speaks each line, with their style, pauses and pronunciations, so ebookerr can read it aloud with a voice per character. Needs ebookerr 2.32.1 or later.

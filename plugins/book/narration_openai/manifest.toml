@@ -1,0 +1,91 @@
+id = "narration_openai"
+name = "Narration (OpenAI-compatible)"
+version = "1.0.0"
+type = "book"
+spi_version = "4.4"
+description = "Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character. A model of at least 14 B parameters is recommended."
+priority = 500
+events = []
+testable = true
+deferred = true
+long_running = true
+run_timeout_s = 1800
+icon = "theater_comedy"
+author = "ArcCdr"
+license = "MIT"
+homepage = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/narration_openai"
+source = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/narration_openai"
+issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
+entrypoint = "entrypoint.py"
+
+[roles.narration]
+
+[[affinity]]
+stage = "chapter"
+settings = ["base_url", "model"]
+
+[[affinity]]
+stage = ""
+settings = ["base_url", "model"]
+
+[[asset_kinds]]
+kind = "narration_cast"
+label = "Narration cast"
+filterable = false
+
+[[asset_kinds]]
+kind = "narration_chapter"
+label = "Narration script"
+filterable = false
+
+[settings_schema]
+summary = "{model|No model set} · {max_words} words at a time"
+
+[[settings_schema.fields]]
+key = "base_url"
+type = "url"
+label = "Base URL"
+default = "http://127.0.0.1:11434/v1"
+required = true
+help = "The OpenAI-compatible API base, ending before /chat/completions. An API key, if the server needs one, goes in Settings → Credentials as \"API key (Bearer)\" for this host."
+group = "Text model"
+credential = true
+
+[[settings_schema.fields]]
+key = "model"
+type = "string"
+label = "Model"
+default = ""
+required = true
+options_from = ["base_url"]
+help = "Pick a model the server lists, or type its name, for example qwen3:14b. A model of at least 14 B parameters is recommended."
+group = "Text model"
+
+[[settings_schema.fields]]
+key = "max_words"
+type = "int"
+label = "Words at a time"
+default = 6000
+help = "The largest piece of a chapter sent at once."
+group = "Analysis"
+
+[[settings_schema.fields]]
+key = "prompt"
+type = "textarea"
+label = "Prompt"
+default = "You direct an audiobook. You receive one part of a chapter as numbered units, one per line as \"<number>: <text>\"; a unit marked [quote] is spoken inside quotation marks.\nFor each [quote] unit, say who speaks it: the id of a character, or \"narrator\" when no character does. Give its style, one of: neutral, whisper, shout, sad, joyful, angry, fearful, tense, tender, sarcastic, amused, solemn. Add short delivery instructions only when they help, and a pause after it in milliseconds (0 to 3000) only when the story calls for one.\nList every new character and every known character whose description changes: an id of lowercase letters, digits and underscores, the name, other names the text uses, gender, age, accent, traits and how they speak. Reuse the ids of the known characters.\nSuggest a pronunciation for each invented name or odd word, as the word and how to say it.\nWrite a summary of this part of the chapter in at most 120 words.\nAnswer with JSON only."
+help = "The instructions the model receives with each piece of a chapter."
+group = "Analysis"
+
+[[settings_schema.groups]]
+label = "Text model"
+summary = "{model|No model set} · {base_url|No base URL}"
+
+[[settings_schema.groups]]
+label = "Analysis"
+summary = "{max_words} words at a time"
+
+[[ui_triggers]]
+scope = "book_selection_action"
+label = "Prepare narration"
+description = "Find the characters and who speaks each line, so the book can be read aloud with a voice per character."
