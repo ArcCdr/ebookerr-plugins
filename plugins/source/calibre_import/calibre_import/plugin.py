@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import quote
 
 from ebookerr_sdk.domain.authors import join_authors
+from ebookerr_sdk.domain.epub_metadata import language_name
 from ebookerr_sdk.domain.metadata import format_identifiers, sanitize_multiline
 from ebookerr_sdk.spi import (
     BookPatch,
@@ -168,6 +169,21 @@ def _stars(stored: int | None) -> int | None:
     return max(1, min(5, round(stored / 2)))
 
 
+def _language(codes: list[str]) -> str | None:
+    """Return the display name of a book's first Calibre language, as the library stores it.
+
+    Args:
+        codes: The book's Calibre language codes (ISO 639-2), in order.
+
+    Returns:
+        The display name (``LIB-D9``): "eng" -> "en" -> "English"; an unknown code comes back as
+        given; ``None`` when the book has no language.
+    """
+    if not codes:
+        return None
+    return language_name(ISO_639_2_TO_1.get(codes[0], codes[0]))
+
+
 def _book_fields(
     row: sqlite3.Row, relations: dict[str, dict[int, list[tuple[Any, ...]]]]
 ) -> dict[str, Any]:
@@ -178,7 +194,8 @@ def _book_fields(
         relations: The grouped relation rows, keyed as in ``_RELATION_QUERIES``.
 
     Returns:
-        The ``ImportItem.fields`` mapping; a field the book has no value for is left out.
+        The ``ImportItem.fields`` mapping; a field the book has no value for is left out. The
+        language is its display name (``LIB-D9``), as the library stores it.
     """
     book_id = row["id"]
     fields: dict[str, Any] = {"title": row["title"]}
@@ -195,8 +212,8 @@ def _book_fields(
     # Calibre's "no date" is a year-101 value: no publication date.
     if published is not None and published.year >= _MIN_REAL_YEAR:
         fields["date_published"] = published.isoformat()
-    if languages := _values(relations["languages"], book_id):
-        fields["language"] = ISO_639_2_TO_1.get(languages[0], languages[0])
+    if language := _language(_values(relations["languages"], book_id)):
+        fields["language"] = language
     if description := sanitize_multiline((_values(relations["comments"], book_id) or [None])[0]):
         fields["description"] = description
     if identifiers := format_identifiers(relations["identifiers"].get(book_id, [])):
