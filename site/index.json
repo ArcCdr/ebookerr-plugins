@@ -6,8 +6,88 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-09T10:00:00Z",
+  "generated_at": "2026-12-15T10:10:27Z",
   "plugins": [
+    {
+      "id": "audiobookshelf_sync",
+      "name": "Audiobookshelf Sync",
+      "type": "book",
+      "summary": "Publishes the audiobooks ebookerr prepares to your Audiobookshelf server and keeps your place in sync both ways, so its apps — on CarPlay and Android Auto too — resume where you stopped reading.",
+      "description": "Publishes the audiobooks ebookerr prepares to your Audiobookshelf server and keeps your place in sync both ways, so its apps — on CarPlay and Android Auto too — resume where you stopped reading.",
+      "author": "ArcCdr",
+      "license": "MIT",
+      "icon": "headphones",
+      "homepage": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/audiobookshelf_sync",
+      "source": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/audiobookshelf_sync",
+      "issues": "https://github.com/ArcCdr/ebookerr-plugins/issues",
+      "official": true,
+      "starter": false,
+      "deprecated": null,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "published_at": "2026-12-15T10:10:15Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/audiobookshelf_sync-1.0.0/audiobookshelf_sync-1.0.0.zip",
+          "sha256": "74dbe89f84f376fe80b0f000804207a6d3c2c2b3d3a2079ac60ee0ae3c2e1eaf",
+          "size": 9427,
+          "spi_version": "4.4",
+          "min_app_version": "",
+          "changelog": "Publishes the audiobooks ebookerr prepares to an Audiobookshelf server and keeps your listening and reading place in sync both ways. Needs ebookerr 2.32.1 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "audiobook_server"
+            ]
+          },
+          "requirements": []
+        }
+      ]
+    },
+    {
+      "id": "calibre_import",
+      "name": "Calibre library import",
+      "type": "source",
+      "summary": "Imports a Calibre library mounted read-only: details, ratings, custom columns, covers and what you have read.",
+      "description": "Imports a Calibre library mounted read-only: details, ratings, custom columns, covers and what you have read.",
+      "author": "ArcCdr",
+      "license": "MIT",
+      "icon": "local_library",
+      "homepage": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/calibre_import",
+      "source": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/calibre_import",
+      "issues": "https://github.com/ArcCdr/ebookerr-plugins/issues",
+      "official": true,
+      "starter": false,
+      "deprecated": null,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "published_at": "2026-12-15T10:10:21Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/calibre_import-1.0.0/calibre_import-1.0.0.zip",
+          "sha256": "e95ffa5d3fdbb8587ace62ca883d8cda5bc8c16e9130370e338c79551852999c",
+          "size": 8200,
+          "spi_version": "4.5",
+          "min_app_version": "",
+          "changelog": "Imports a Calibre library mounted read-only into ebookerr — details, ratings, custom columns, covers and the books you have read (a read column you choose) — and never changes it. Needs ebookerr 2.36.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "importer"
+            ]
+          },
+          "requirements": []
+        }
+      ]
+    },
     {
       "id": "docx_download_source",
       "name": "DOCX download",
@@ -1536,6 +1616,34 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.15.0",
+          "published_at": "2026-12-15T10:10:19Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.15.0/kavita_sync-1.15.0.zip",
+          "sha256": "451baa65b49d97e1fc8eaff38666d78b07dd6c0923003fd6c62c23493ef37410",
+          "size": 47797,
+          "spi_version": "4.3",
+          "min_app_version": "",
+          "changelog": "Mirrored shelves: a shelf you show on Kavita becomes a Kavita reading list, kept in ebookerr's order and refreshed a minute after each change; reading lists you made yourself are never touched. Needs ebookerr 2.32.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.14.2",
           "published_at": "2026-12-07T12:57:21Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/kavita_sync-1.14.2/kavita_sync-1.14.2.zip",
@@ -1913,6 +2021,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.16.0",
+          "published_at": "2026-12-15T10:10:22Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/komga_sync-1.16.0/komga_sync-1.16.0.zip",
+          "sha256": "7e78dcdd4e2550674a96e3c0b5a2d2cee7e40163d070b9a00cc72629cc192df9",
+          "size": 63560,
+          "spi_version": "4.3",
+          "min_app_version": "",
+          "changelog": "Mirrored shelves: a shelf you show on Komga becomes a Komga read list, kept in ebookerr's order and refreshed a minute after each change; lists you made yourself are never touched, and an account without Komga's admin role is told it cannot hold them. Needs ebookerr 2.32.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [
+              "BookCreated",
+              "BookUpdated",
+              "BookImported",
+              "BookDeleted",
+              "EpubModified"
+            ],
+            "deferred": true,
+            "roles": [
+              "library_server"
+            ]
+          },
+          "requirements": []
+        },
         {
           "version": "1.15.3",
           "published_at": "2026-12-09T09:59:53Z",
@@ -3038,6 +3174,46 @@
       ]
     },
     {
+      "id": "narration_openai",
+      "name": "Narration (OpenAI-compatible)",
+      "type": "book",
+      "summary": "Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character.",
+      "description": "Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character. A model of at least 14 B parameters is recommended.",
+      "author": "ArcCdr",
+      "license": "MIT",
+      "icon": "theater_comedy",
+      "homepage": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/narration_openai",
+      "source": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/narration_openai",
+      "issues": "https://github.com/ArcCdr/ebookerr-plugins/issues",
+      "official": true,
+      "starter": false,
+      "deprecated": null,
+      "releases": [
+        {
+          "version": "1.0.0",
+          "published_at": "0001-01-01T00:00:00Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/narration_openai-1.0.0/narration_openai-1.0.0.zip",
+          "sha256": "5266d1574e04cf386857c317c3b2c9b9cde8c520e932935f49bd8348e2dfd7e7",
+          "size": 15644,
+          "spi_version": "4.4",
+          "min_app_version": "",
+          "changelog": "Finds a book's characters and who speaks each line, with their style, pauses and pronunciations, so ebookerr can read it aloud with a voice per character. Needs ebookerr 2.32.1 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": true,
+            "roles": [
+              "narration"
+            ]
+          },
+          "requirements": []
+        }
+      ]
+    },
+    {
       "id": "patreon_stories",
       "name": "Patreon memberships",
       "type": "catalog",
@@ -3813,6 +3989,46 @@
             "striprtf>=0.0.26",
             "charset-normalizer>=3.3"
           ]
+        }
+      ]
+    },
+    {
+      "id": "speech_openai",
+      "name": "Speech (OpenAI-compatible)",
+      "type": "book",
+      "summary": "Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API.",
+      "description": "Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API.",
+      "author": "ArcCdr",
+      "license": "MIT",
+      "icon": "record_voice_over",
+      "homepage": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/speech_openai",
+      "source": "https://github.com/ArcCdr/ebookerr-plugins/tree/main/speech_openai",
+      "issues": "https://github.com/ArcCdr/ebookerr-plugins/issues",
+      "official": true,
+      "starter": false,
+      "deprecated": null,
+      "releases": [
+        {
+          "version": "1.1.0",
+          "published_at": "2026-12-15T10:10:27Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/speech_openai-1.1.0/speech_openai-1.1.0.zip",
+          "sha256": "69fac558e7e3ce47778fe88c242785bde55053bbe3a0714f6d3e7baf7740f62b",
+          "size": 8715,
+          "spi_version": "4.4",
+          "min_app_version": "",
+          "changelog": "Speech (OpenAI-compatible) lists each voice's gender, age, accent and traits, sends a narration style as instructions, designs new voices and speaks with saved voices on servers that can (such as Qwen3-TTS), and can time each word through a transcription server. Needs ebookerr 2.32.1 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "speech"
+            ]
+          },
+          "requirements": []
         }
       ]
     },
