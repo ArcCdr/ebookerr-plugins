@@ -1,0 +1,46 @@
+id = "calibre_import"
+name = "Calibre library import"
+version = "1.0.0"
+type = "source"
+spi_version = "4.5"
+description = "Imports a Calibre library mounted read-only: details, ratings, custom columns, covers and what you have read."
+run_timeout_s = 1800
+icon = "local_library"
+testable = true
+author = "ArcCdr"
+license = "MIT"
+homepage = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/calibre_import"
+source = "https://github.com/ArcCdr/ebookerr-plugins/tree/main/calibre_import"
+issues = "https://github.com/ArcCdr/ebookerr-plugins/issues"
+entrypoint = "entrypoint.py"
+
+[roles.importer]
+folder_setting = "library_folder"
+
+[settings_schema]
+summary = "{library_folder|No Calibre library folder}"
+
+[[settings_schema.fields]]
+key = "library_folder"
+type = "string"
+label = "Calibre library folder"
+default = "/calibre"
+required = true
+help = "The folder holding metadata.db, mounted into the container read-only."
+
+[[settings_schema.fields]]
+key = "read_column"
+type = "string"
+label = "Read column"
+default = "#read"
+help = "A yes/no custom column that marks a book as read; empty for none."
+
+[[custom_values]]
+key = "import_origin"
+type = "string"
+label = "Calibre book id"
+
+[[custom_values]]
+key = "import_modified"
+type = "datetime"
+label = "Changed in Calibre"

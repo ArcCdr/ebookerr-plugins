@@ -11,6 +11,9 @@ base_url = "https://github.com/ArcCdr/ebookerr-plugins/releases/download"
 [plugins.audiobookshelf_sync]
 official = true
 
+[plugins.calibre_import]
+official = true
+
 [plugins.docx_download_source]
 official = true
 

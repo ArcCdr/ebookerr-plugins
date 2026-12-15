@@ -1,0 +1,2 @@
+== 1.0.0 ==
+Imports a Calibre library mounted read-only into ebookerr — details, ratings, custom columns, covers and the books you have read (a read column you choose) — and never changes it. Needs ebookerr 2.36.0 or later.
