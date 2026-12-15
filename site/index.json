@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-15T10:10:27Z",
+  "generated_at": "2026-12-15T10:10:32Z",
   "plugins": [
     {
       "id": "audiobookshelf_sync",
@@ -3191,7 +3191,7 @@
       "releases": [
         {
           "version": "1.0.0",
-          "published_at": "0001-01-01T00:00:00Z",
+          "published_at": "2026-12-15T10:10:32Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/narration_openai-1.0.0/narration_openai-1.0.0.zip",
           "sha256": "5266d1574e04cf386857c317c3b2c9b9cde8c520e932935f49bd8348e2dfd7e7",
           "size": 15644,
