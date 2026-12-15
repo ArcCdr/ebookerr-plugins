@@ -1,4 +1,4 @@
-"""Tests for the Calibre import Source's custom columns: each becomes the column JSON the core reads."""
+"""Tests for the Calibre import Source's custom columns: each becomes its JSON."""
 
 from __future__ import annotations
 
@@ -90,7 +90,11 @@ def _add_column(
 
 
 def _link(
-    con: sqlite3.Connection, column_id: int, book: int, values: list[Any], extra: float | None = None
+    con: sqlite3.Connection,
+    column_id: int,
+    book: int,
+    values: list[Any],
+    extra: float | None = None,
 ) -> None:
     """Give *book* the normalized *values* of column *column_id*, in link order."""
     for value in values:

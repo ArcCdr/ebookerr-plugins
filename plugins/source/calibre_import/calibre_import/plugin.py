@@ -32,6 +32,8 @@ from ebookerr_sdk.spi import (
 )
 from ebookerr_sdk.spi.manifest import package_manifest
 
+from .columns import read_columns
+
 __all__ = ["CalibreImportPlugin"]
 
 logger = logging.getLogger(__name__)
@@ -280,7 +282,7 @@ class CalibreImportPlugin:
                 the yes/no custom column that marks a book as read (empty for none).
 
         Returns:
-            One ``ImportItem`` per book, in Calibre's id order, with empty ``columns``.
+            One ``ImportItem`` per book, in Calibre's id order, its custom columns in ``columns``.
 
         Raises:
             SourcePullError: No folder is set, it holds no ``metadata.db``, or the database
@@ -311,6 +313,7 @@ class CalibreImportPlugin:
         """Build the items of every book, reading each relation once for the whole library."""
         relations = {name: _grouped(con, sql) for name, sql in _RELATION_QUERIES.items()}
         read_books = self._read_books(con, read_column, ctx)
+        columns = read_columns(con, skip_label=read_column.lstrip("#"))
         items: list[ImportItem] = []
         for row in con.execute(_BOOKS_QUERY):
             book_dir = folder / row["path"]
@@ -324,6 +327,7 @@ class CalibreImportPlugin:
                     ),
                     fields=_book_fields(row, relations),
                     cover_path=str(book_dir / "cover.jpg") if row["has_cover"] else None,
+                    columns=columns.get(row["id"], {}),
                     read=row["id"] in read_books,
                     modified=modified.isoformat() if modified is not None else None,
                 )
