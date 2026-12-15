@@ -132,7 +132,7 @@ def test_a_book_lists_its_details_files_and_cover(tmp_path: Path) -> None:
     assert item.fields["series_index"] == 2.0
     assert item.fields["tags"] == "magic, quest"
     assert item.fields["publisher"] == "Pub"
-    assert item.fields["language"] == "en"
+    assert item.fields["language"] == "English"
     assert item.fields["description"] == "Short."
     assert item.fields["identifiers"] == "isbn:9780000000000"
     assert item.fields["rating"] == 4
@@ -145,6 +145,33 @@ def test_a_book_lists_its_details_files_and_cover(tmp_path: Path) -> None:
     assert item.modified is not None
     assert item.modified.startswith("2024-03-05T10:20:30")
     assert item.columns == {}
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        pytest.param("eng", "English", id="eng"),
+        pytest.param("fra", "French", id="fra"),
+        pytest.param("zzz", "zzz", id="unknown"),
+        pytest.param(None, None, id="none"),
+    ],
+)
+def test_the_language_is_stored_as_a_display_name(
+    tmp_path: Path, code: str | None, expected: str | None
+) -> None:
+    con = _make_library(tmp_path, books=1)
+    if code is not None:
+        con.execute("INSERT INTO languages (id, lang_code) VALUES (1, ?)", (code,))
+        con.execute(
+            "INSERT INTO books_languages_link (book, lang_code, item_order) VALUES (1, 1, 0)"
+        )
+        con.commit()
+    con.close()
+    (item,) = CalibreImportPlugin().list_library(_ctx(tmp_path))
+    if expected is None:
+        assert "language" not in item.fields
+    else:
+        assert item.fields["language"] == expected
 
 
 def test_the_read_column_marks_books_read(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
