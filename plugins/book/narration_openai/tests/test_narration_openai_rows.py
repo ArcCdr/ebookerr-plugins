@@ -423,3 +423,67 @@ def test_missing_settings_hold_the_plugin(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert model.calls == []
     assert ctx.skips
     assert ctx.circuit.holds
+
+
+def test_a_row_for_one_chapter_analyses_that_chapter_only(
+    monkeypatch: pytest.MonkeyPatch, ctx: FakeContext, book: Book
+) -> None:
+    """A ``chapter:2`` row analyses chapter two alone: its script and the cast, no follow-up row."""
+    ctx.ui_context = {"stage": "chapter:2"}
+    mapped: list[str] = []
+    real_speech_map = plugin.speech_map
+
+    def recording_speech_map(xhtml: str, **kwargs: Any) -> SpeechMap:
+        """Record each document the plugin maps, then map it as the plugin does."""
+        mapped.append(xhtml)
+        return real_speech_map(xhtml, **kwargs)
+
+    monkeypatch.setattr(plugin, "speech_map", recording_speech_map)
+    model = Model(_answer(book.quote_unit(1), speaker="anna", style="shout"))
+
+    patches = _run(monkeypatch, ctx, model, _view())
+
+    (patch,) = patches
+    assert [asset.kind for asset in patch.assets] == [ASSET_KIND_CHAPTER, ASSET_KIND_CAST]
+    chapter = _asset(patch, ASSET_KIND_CHAPTER)
+    assert chapter.name == book.keys[1]
+    assert chapter.meta == {"digest": book.maps[1].digest}
+    assert mapped == [CHAPTER_TWO]
+    assert ctx.deferrals == []
+    (call,) = model.calls
+    assert "Stay close" in call["messages"][-1]["content"]
+
+
+@pytest.mark.parametrize(
+    ("stage", "reason"),
+    [
+        ("chapter:1", "the narration is up to date"),
+        ("chapter:9", "the book has no such chapter"),
+    ],
+)
+def test_a_row_for_a_current_or_missing_chapter_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+    ctx: FakeContext,
+    book: Book,
+    tmp_path: Path,
+    stage: str,
+    reason: str,
+) -> None:
+    """A row for a chapter whose script is current, or for no chapter, asks the model nothing."""
+    ctx.ui_context = {"stage": stage}
+    current = _stored(
+        tmp_path,
+        book.keys[0],
+        b"{}",
+        kind=ASSET_KIND_CHAPTER,
+        namespace=PLUGIN_ID,
+        meta={"digest": book.maps[0].digest},
+    )
+    model = Model()
+
+    patches = _run(monkeypatch, ctx, model, _view((current,)))
+
+    assert patches == []
+    assert ctx.skips == [("b1", reason)]
+    assert model.calls == []
+    assert ctx.deferrals == []
