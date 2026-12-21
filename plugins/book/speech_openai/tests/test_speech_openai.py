@@ -128,10 +128,90 @@ def test_synthesize_without_a_server_or_model_is_refused(
 @responses.activate
 def test_test_connection_reports_the_voice_count(tmp_path: Path) -> None:
     """A live server answers the success line with its voice count."""
-    _answer_check()
+    responses.add(responses.GET, f"{BASE}/models", json={"data": [{"id": "tts-1"}]})
     responses.add(responses.GET, f"{BASE}/audio/voices", json={"voices": ["af_bella", "am_adam"]})
     ok, message = SpeechOpenAiPlugin().test_connection(_ctx(tmp_path))
     assert (ok, message) == (True, "The speech server answers and offers 2 voice(s).")
+
+
+TIMING = "http://asr.test/v1"
+PASSING = (True, "The speech server answers and offers 2 voice(s).")
+
+
+@pytest.mark.parametrize(
+    ("served", "settings", "timing_served", "expected"),
+    [
+        pytest.param(
+            [],
+            {},
+            None,
+            (False, "The speech server has no model installed."),
+            id="no-model-listed",
+        ),
+        pytest.param(
+            ["af_bella"],
+            {"model": "kokoro-82m"},
+            None,
+            (False, 'The speech server does not serve Model "kokoro-82m".'),
+            id="model-missing",
+        ),
+        pytest.param(
+            ["tts-1"],
+            {"clone_model": "qwen-base"},
+            None,
+            (False, 'The speech server does not serve Clone model "qwen-base".'),
+            id="clone-model-missing",
+        ),
+        pytest.param(
+            ["tts-1"],
+            {"timing_url": TIMING},
+            [],
+            (False, "The speech server has no model installed."),
+            id="timing-server-without-its-model",
+        ),
+        pytest.param(
+            ["kokoro"],
+            {},
+            None,
+            PASSING,
+            id="tts-1-passes-on-a-server-with-one-model",
+        ),
+        pytest.param(
+            None,
+            {"model": "kokoro-82m"},
+            None,
+            PASSING,
+            id="an-unreadable-list-is-not-judged",
+        ),
+    ],
+)
+@responses.activate
+def test_test_connection_judges_the_models_the_settings_name(
+    tmp_path: Path,
+    served: list[str] | None,
+    settings: dict[str, Any],
+    timing_served: list[str] | None,
+    expected: tuple[bool, str],
+) -> None:
+    """Test fails by name when a set model is not served; a list that cannot be read passes.
+
+    ``served`` None answers the model list with HTTP 500, which the reachability check accepts
+    but the listing cannot read.
+    """
+    if served is None:
+        responses.add(responses.GET, f"{BASE}/models", status=500)
+    else:
+        responses.add(
+            responses.GET, f"{BASE}/models", json={"data": [{"id": m} for m in served]}
+        )
+    if timing_served is not None:
+        responses.add(
+            responses.GET,
+            f"{TIMING}/models",
+            json={"data": [{"id": m} for m in timing_served]},
+        )
+    ctx = _ctx(tmp_path, voices="nova, alloy", **settings)
+    assert SpeechOpenAiPlugin().test_connection(ctx) == expected
 
 
 @responses.activate
