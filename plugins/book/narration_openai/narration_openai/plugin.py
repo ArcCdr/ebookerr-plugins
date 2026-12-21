@@ -8,7 +8,8 @@ that answers one JSON object, and the answers become the book's cast and the cha
 both written as assets. When another document still needs analysis the run defers the book again
 (``stage="chapter"``), so a book is analysed one chapter at a time and an interrupted run loses
 at most one chapter. A document with nothing to say gets an empty script without asking the
-model.
+model. A row whose stage is ``chapter:<n>`` analyses the n-th reading-order document (from 1)
+alone and defers nothing, because a listener is about to hear that chapter.
 """
 
 from __future__ import annotations
@@ -74,6 +75,9 @@ CAST_NAME = "cast"
 
 CHAPTER_STAGE = "chapter"
 """The stage of the follow-up row that analyses the next chapter."""
+
+ONE_CHAPTER_STAGE = "chapter:"
+"""The stage prefix of a row that analyses one reading-order document: ``chapter:<n>``, n from 1."""
 
 _TIMEOUT_S = 600.0
 """How long the model may stay silent before the endpoint counts as unreachable."""
@@ -157,7 +161,11 @@ class NarrationOpenAiPlugin:
         return base_url, model
 
     def _narrate_one(self, ctx: PluginContext, view: BookView, plugin_id: str) -> BookPatch | None:
-        """Analyse the next chapter of one book, or skip it, or hold configuration."""
+        """Analyse the next chapter of one book, or the one a ``chapter:<n>`` row names.
+
+        Skips the book when its chapter is current or the row names no chapter, and holds
+        configuration when the endpoint is not set.
+        """
         base_url, model = self._endpoint(ctx, plugin_id)
         epub = epub_path_for(ctx, view)
         if epub is None:
@@ -169,6 +177,19 @@ class NarrationOpenAiPlugin:
         doc = EpubDocument.open(epub)
         language = language_code(view.language) if view.language else doc.opf.get_language()
         hrefs = spine_document_hrefs(doc)
+        # A row for one chapter names it by number; any other stage analyses the book in order.
+        requested = _requested_chapter(str(ctx.ui_context.get("stage") or ""))
+        if requested is not None and not 1 <= requested <= len(hrefs):
+            ctx.report_skip(view.book_id, "the book has no such chapter")
+            ctx.logger.info(
+                'Narration skipped for "%s" (book_id=%s) by plugin=%s: it has no chapter %d',
+                title,
+                view.book_id,
+                plugin_id,
+                requested,
+            )
+            return None
+        indexes = [requested - 1] if requested is not None else range(len(hrefs))
         written = {
             asset.name: asset.meta.get("digest", "")
             for asset in view.assets
@@ -179,8 +200,8 @@ class NarrationOpenAiPlugin:
         writes: list[AssetWrite] = []
         pending = False
         analysed: _Chapter | None = None
-        for index, href in enumerate(hrefs):
-            chapter = self._chapter_of(ctx, doc, index, href, language or "en", title, view)
+        for index in indexes:
+            chapter = self._chapter_of(ctx, doc, index, hrefs[index], language or "en", title, view)
             if chapter is None or written.get(chapter.key) == chapter.smap.digest:
                 continue
             if analysed is not None:
@@ -405,6 +426,24 @@ def _int(value: Any, default: int) -> int:
         return int(value)
     except ValueError:
         return default
+
+
+def _requested_chapter(stage: str) -> int | None:
+    """Return the chapter number a ``chapter:<n>`` stage names, or ``None`` for any other stage.
+
+    Args:
+        stage: The row's stage, as ``ctx.ui_context["stage"]`` gives it.
+
+    Returns:
+        ``n`` when *stage* is ``ONE_CHAPTER_STAGE`` followed by only ASCII digits, else ``None``
+        (so ``chapter:`` with nothing after it, or ``chapter:x``, keeps the book-wide analysis).
+    """
+    if not stage.startswith(ONE_CHAPTER_STAGE):
+        return None
+    number = stage.removeprefix(ONE_CHAPTER_STAGE)
+    if not (number.isascii() and number.isdigit()):
+        return None
+    return int(number)
 
 
 def _empty_script(chapter: _Chapter) -> ChapterScript:

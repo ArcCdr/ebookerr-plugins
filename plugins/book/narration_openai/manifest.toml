@@ -10,6 +10,7 @@ testable = true
 deferred = true
 long_running = true
 run_timeout_s = 1800
+stage_labels = [["", "Characters"], ["chapter:", "Characters for chapter"], ["chapter", "Characters"]]
 icon = "theater_comedy"
 author = "ArcCdr"
 license = "MIT"
