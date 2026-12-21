@@ -130,3 +130,11 @@ label = "Word timing model"
 default = "whisper-1"
 help = "The transcription model that times the words."
 group = "Word timing"
+
+[[settings_schema.fields]]
+key = "timing_language"
+type = "string"
+label = "Word timing language"
+default = ""
+help = "The language spoken, as a code such as en, for voices that carry none (saved voices). Empty: the server finds it."
+group = "Word timing"

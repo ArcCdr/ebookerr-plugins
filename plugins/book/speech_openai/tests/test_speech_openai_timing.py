@@ -20,9 +20,7 @@ PLUGIN_LOGGER = "speech_openai.plugin"
 HEARD = {"words": [{"word": "Hello", "start": 0.0, "end": 0.4}]}
 
 
-def _ctx(
-    tmp_path: Path, clock: Callable[[], float] | None = None, **overrides: Any
-) -> FakeContext:
+def _ctx(tmp_path: Path, clock: Callable[[], float] | None = None, **overrides: Any) -> FakeContext:
     """Build a FakeContext with a Speech and a Word timing server, and an optional clock."""
     settings: dict[str, Any] = {
         "base_url": BASE,

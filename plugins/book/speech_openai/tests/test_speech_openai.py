@@ -201,9 +201,7 @@ def test_test_connection_judges_the_models_the_settings_name(
     if served is None:
         responses.add(responses.GET, f"{BASE}/models", status=500)
     else:
-        responses.add(
-            responses.GET, f"{BASE}/models", json={"data": [{"id": m} for m in served]}
-        )
+        responses.add(responses.GET, f"{BASE}/models", json={"data": [{"id": m} for m in served]})
     if timing_served is not None:
         responses.add(
             responses.GET,

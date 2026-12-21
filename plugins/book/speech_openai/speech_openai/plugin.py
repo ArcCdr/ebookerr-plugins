@@ -11,13 +11,14 @@ With the *Styles* setting on, a narration style rides along as the request's ins
 With a *Design model* it designs a voice from a profile (the profile composed as instructions),
 and with a *Clone model* it speaks with a saved voice's clip (``ref_audio`` and ``ref_text``).
 With a *Word timing URL* it transcribes each segment's audio and aligns the heard words to the
-text, so the reader highlights each word as it is spoken; without one, the core estimates.
+text, so the reader highlights each word as it is spoken; without one, the core estimates. A
+transcription that fails is logged once per outage and not asked again for a minute.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -25,6 +26,7 @@ from ebookerr_sdk.generation.client import (
     SPEECH_FORMATS,
     GenerationError,
     check_reachable,
+    list_models,
     list_voices,
     transcribe_words,
 )
@@ -54,8 +56,26 @@ DEFAULT_VOICES = ("alloy", "echo", "fable", "nova", "onyx", "shimmer")
 SYNTHESIZE_TIMEOUT_S = 50.0
 """How long to wait for one segment's audio before treating the server as unreachable."""
 
-TRANSCRIBE_TIMEOUT_S = 60.0
-"""How long to wait for one segment's transcription, which answers only when it is done."""
+TRANSCRIBE_TIMEOUT_S = 20.0
+"""How long to wait for one segment's transcription; a longer wait is treated as an outage."""
+
+TIMING_DOWN_S = 600
+"""How long an outage of the timing server is remembered, renewed by each failure."""
+
+TIMING_WAIT_S = 60
+"""How long no transcription is asked for after one fails."""
+
+TIMING_DOWN_KEY = "timing_down"
+"""The state key set while the timing server is failing; its absence means it answers."""
+
+TIMING_WAIT_KEY = "timing_wait"
+"""The state key set for ``TIMING_WAIT_S`` after a failure: no transcription is asked for."""
+
+NO_MODEL_MESSAGE = "The speech server has no model installed."
+"""The Test's line for a server that lists no model at all."""
+
+DEFAULT_MODEL_NAMES = frozenset({"tts-1", "whisper-1"})
+"""Model names servers answer without listing; the Test passes them when any model is listed."""
 
 MODEL_FIELDS = frozenset({"model", "design_model", "clone_model"})
 """The settings whose choices are the models the server lists."""
@@ -99,6 +119,33 @@ def _profile_instructions(profile: VoiceProfile) -> str:
     head = ", ".join(parts)
     # The description follows the sentence of details, each dropped when empty.
     return " ".join(part for part in (f"{head}." if head else "", profile.description) if part)
+
+
+def _model_problem(base_url: str, ctx: PluginContext, fields: Sequence[tuple[str, str]]) -> str:
+    """Name the first model a server does not serve, for the Test to report.
+
+    The server's own list is read once. A list that cannot be read is not judged: the synthesis
+    reports its own reason when it runs. A server that lists no model fails; so does a named
+    model it does not list, unless the name is one servers answer by default.
+
+    Args:
+        base_url: The server whose list is read.
+        ctx: The test context, for the server's credentials.
+        fields: ``(model name, field label)`` pairs to check; an empty name is skipped.
+
+    Returns:
+        The line to show, or ``""`` when nothing is wrong.
+    """
+    try:
+        served = list_models("openai", base_url, headers=dict(ctx.auth_headers(base_url)))
+    except GenerationError:
+        return ""
+    if not served:
+        return NO_MODEL_MESSAGE
+    for name, label in fields:
+        if name and name not in DEFAULT_MODEL_NAMES and name not in served:
+            return f'The speech server does not serve {label} "{name}".'
+    return ""
 
 
 class SpeechOpenAiPlugin:
@@ -190,7 +237,7 @@ class SpeechOpenAiPlugin:
             rate: The speed multiplier (0.75–2.0).
             ctx: The call's context; reads ``base_url``, ``model``, ``format``, ``styles``,
                 ``instructions_field``, ``clone_model``, ``styles_with_reference``,
-                ``timing_url`` and ``timing_model``.
+                ``timing_url``, ``timing_model`` and ``timing_language``.
             style: The narration style; sent as instructions (``tag`` or ``tag: instructions``)
                 when *Styles* is ``instructions`` and the style is not neutral; with a
                 reference, only while *Styles with saved voices* is on.
@@ -262,21 +309,30 @@ class SpeechOpenAiPlugin:
     ) -> SpeechAudio:
         """Add word marks to the audio from a transcription, when a timing URL is set.
 
+        A failed transcription starts an outage: one WARNING is logged for it, and no
+        transcription is asked for during ``TIMING_WAIT_S``. A transcription that answers ends
+        the outage with an INFO line.
+
         Args:
             audio: The segment's audio.
             text: The text that was spoken.
-            voice: The voice id, whose language (when known) hints the transcription.
-            ctx: The call's context; reads ``timing_url`` and ``timing_model``.
+            voice: The voice id; a voice with a language of its own (a Kokoro id) is timed in
+                it, otherwise in the *Word timing language* setting.
+            ctx: The call's context; reads ``timing_url``, ``timing_model``, ``timing_language``
+                and ``voice_details``, and keeps the outage state.
 
         Returns:
-            The audio with the aligned marks; the audio unchanged when no timing URL is set or
-            the transcription fails (a WARNING is logged and the core estimates).
+            The audio with the aligned marks; the audio unchanged when no timing URL is set,
+            when the server is in its wait, or when the transcription fails (the core estimates).
         """
         timing_url = _setting(ctx, "timing_url")
         if not timing_url:
             return audio
+        if ctx.state_get(TIMING_WAIT_KEY):
+            logger.debug("Word timing is paused after a failure, the words are estimated.")
+            return audio
         overrides = parse_voice_details(str(ctx.settings.get("voice_details") or ""))
-        language = voice_with_details(voice, overrides).language
+        language = voice_with_details(voice, overrides).language or _setting(ctx, "timing_language")
         try:
             heard = transcribe_words(
                 timing_url,
@@ -288,14 +344,30 @@ class SpeechOpenAiPlugin:
                 timeout_s=TRANSCRIBE_TIMEOUT_S,
             )
         except GenerationError as exc:
+            # The first failure of an outage is the one WARNING; the rest of it are DEBUG.
+            message = "Word timing failed, the words are estimated: %s"
+            if ctx.state_get(TIMING_DOWN_KEY) is None:
+                logger.warning(message, exc)
+            else:
+                logger.debug(message, exc)
+            ctx.state_set(TIMING_DOWN_KEY, True, ttl_s=TIMING_DOWN_S)
+            ctx.state_set(TIMING_WAIT_KEY, True, ttl_s=TIMING_WAIT_S)
             # A failed timing must not lose the audio: the core estimates the marks instead.
-            logger.warning("Word timing failed, the words are estimated: %s", exc)
             return audio
+        # The server answered, so an outage, if there was one, is over.
+        if ctx.state_get(TIMING_DOWN_KEY):
+            ctx.state_delete(TIMING_DOWN_KEY)
+            logger.info("Word timing answers again")
+        # An empty result (too few of the words heard) leaves the audio without marks.
         marks = align_marks(text, heard)[:MAX_SPEECH_MARKS]
         return replace(audio, marks=marks)
 
     def test_connection(self, ctx: PluginContext) -> tuple[bool, str]:
-        """Check the speech server answers and count the voices it offers.
+        """Check the speech server answers, serves the models the settings name, and count voices.
+
+        The Model, Design model and Clone model (when set) must be listed by the speech server;
+        the Word timing model must be listed by the timing server when a Word timing URL is set.
+        A server that lists no model fails; a list that cannot be read is not judged.
 
         Args:
             ctx: The test context; reads the settings from ``ctx.settings``.
@@ -306,6 +378,26 @@ class SpeechOpenAiPlugin:
         base_url = str(ctx.settings.get("base_url") or "").strip()
         try:
             check_reachable("openai", base_url, headers=dict(ctx.auth_headers(base_url)))
+        except (GenerationError, ValueError) as exc:
+            return (False, f"The speech server did not answer: {exc}")
+        speech_fields = [
+            (_setting(ctx, key), label)
+            for key, label in (
+                ("model", "Model"),
+                ("design_model", "Design model"),
+                ("clone_model", "Clone model"),
+            )
+        ]
+        problem = _model_problem(base_url, ctx, speech_fields)
+        if problem:
+            return (False, problem)
+        timing_url = _setting(ctx, "timing_url")
+        if timing_url:
+            timing_model = _setting(ctx, "timing_model") or "whisper-1"
+            problem = _model_problem(timing_url, ctx, [(timing_model, "Word timing model")])
+            if problem:
+                return (False, problem)
+        try:
             count = len(self.voices(ctx))
         except (GenerationError, ValueError) as exc:
             return (False, f"The speech server did not answer: {exc}")
