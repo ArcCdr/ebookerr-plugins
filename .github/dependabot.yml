@@ -2,15 +2,15 @@
 # the tracked runtime pins (PMG-D38), major releases and actions. The plugins' exact runtime pins
 # arrive one per pull request; dependency-sync.yml then moves the manifests, plugin versions and
 # changelogs on that same pull request and dependency-release.yml merges and tags it. A FanFicFare
-# release is proposed the day it is published (the uv entry is checked every 6 hours, with no
-# cooldown for it); security updates (a repository setting) follow neither schedule nor cooldown.
+# release is proposed within a day (the uv entry is checked every day, GitHub's shortest interval,
+# with no cooldown for it); security updates (a repository setting) follow neither schedule nor cooldown.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: "/"
     schedule:
       interval: cron
-      cronjob: "37 */6 * * *"
+      cronjob: "37 5 * * *"
     cooldown:
       default-days: 7
       exclude: ["fanficfare"]
@@ -21,8 +21,9 @@ updates:
       - dependency-name: pymupdf
       - dependency-name: python-docx
       - dependency-name: striprtf
-      # Everything else: majors only. update-types narrows version updates, never security updates.
+      # Every other declared dependency: majors only. Neither field narrows security updates.
       - dependency-name: "*"
+        dependency-type: direct
         update-types: ["version-update:semver-major"]
     ignore:
       # Moved in lockstep by the core's `poe release-plugins` once that SDK is on PyPI.
