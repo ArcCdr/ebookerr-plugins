@@ -1,14 +1,15 @@
 name: lock-refresh
 
-# Weekly (Monday, after Dependabot's run) and by hand: re-locks uv.lock with releases at least 7 days
+# Monthly (the 2nd) and by hand: re-locks uv.lock with releases at least 7 days
 # old (scripts/lock_refresh.py), checks the exact requirement pins did not move, and keeps one pull
-# request on the lock-refresh branch. Pushed and opened with the App's token so CI runs on it.
+# request on the lock-refresh branch. Pushed and opened with the App's token so CI runs on it;
+# dependency-release.yml merges it when CI passes.
 # Needs the ebookerr-deps-bot GitHub App: the DEPS_BOT_APP_ID variable and the DEPS_BOT_PRIVATE_KEY
 # secret (the core's docs/RELEASE.md) (DPL-TR-11).
 
 on:
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "17 6 2 * *"
   workflow_dispatch:
 
 permissions:

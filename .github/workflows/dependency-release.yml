@@ -1,8 +1,12 @@
 name: dependency-release
 
-# When CI passes on a Dependabot pull request that dependency-sync synced and labelled, merge exactly
-# the commit CI tested, then tag every plugin whose version the merge changed. The tags start
-# release.yml. Tags pushed with the App's token start workflows; tags pushed with GITHUB_TOKEN would not.
+# When CI passes on an update this repository takes by itself, merge exactly the commit CI tested,
+# then tag every plugin whose version the merge changed (the core's DPL-TR-17). Those updates are:
+# a Dependabot pull request dependency-sync synced and labelled (a tracked pin), a security update,
+# the lock refresh and the actions group (minor and patch). Majors stay with the owner. The tags
+# start release.yml. Tags pushed with the App's token start workflows; tags pushed with
+# GITHUB_TOKEN would not. Merging a workflow change needs the App's "Workflows: write" permission:
+# without it the actions pull request is left open for the owner, with a warning.
 
 on:
   workflow_run:
@@ -12,18 +16,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: dependency-release
-  cancel-in-progress: false
-
 jobs:
   release:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
-      startsWith(github.event.workflow_run.head_branch, 'dependabot/uv/') &&
-      github.event.workflow_run.actor.login != 'dependabot[bot]' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+      github.event.workflow_run.head_branch == 'lock-refresh')
+    # One group per branch: a group keeps one waiting run, so a shared one would drop merges.
+    concurrency:
+      group: dependency-release-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,6 +49,7 @@ jobs:
         id: merge
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -56,18 +61,41 @@ jobs:
           author="$(jq -r .author.login <<<"$pr")"
           head="$(jq -r .headRefOid <<<"$pr")"
           labelled="$(jq -r '[.labels[].name] | index("dependency-release") != null' <<<"$pr")"
-          if [ "$author" != "app/dependabot" ] || [ "$labelled" != "true" ] || [ "$head" != "$HEAD_SHA" ]; then
-            echo "Pull request #${number} is not the bot's tested head (author ${author}, label ${labelled}, head ${head}): not merged"
+
+          # What each kind of update may change, and who opens it.
+          locks='pyproject\.toml|uv\.lock|plugins/[^/]+/[^/]+/(manifest\.toml|CHANGELOG\.txt)'
+          workflows='\.github/workflows/[^/]+\.yml'
+          opener="app/dependabot"
+          allowed=""
+          if [ "$BRANCH" = "lock-refresh" ]; then
+            opener="app/${SLUG}"
+            allowed='uv\.lock'
+          elif [[ "$BRANCH" =~ ^dependabot/uv/security-[0-9a-f]+$ ]]; then
+            allowed="$locks"
+          elif [[ "$BRANCH" =~ ^dependabot/github_actions/(actions|security)-[0-9a-f]+$ ]]; then
+            allowed="$workflows"
+          elif [[ "$BRANCH" == dependabot/uv/* && "$labelled" == "true" ]]; then
+            allowed="$locks"
+          fi
+          if [ -z "$allowed" ] || [ "$author" != "$opener" ] || [ "$head" != "$HEAD_SHA" ]; then
+            echo "Pull request #${number} is not an update to merge at its tested head (author ${author}, branch ${BRANCH}, head ${head}): not merged"
             exit 0
           fi
-          unexpected="$(gh pr diff "$number" -R "$GITHUB_REPOSITORY" --name-only \
-            | grep -Ev '^(pyproject\.toml|uv\.lock|plugins/[^/]+/[^/]+/(manifest\.toml|CHANGELOG\.txt))$' || true)"
+          unexpected="$(gh pr diff "$number" -R "$GITHUB_REPOSITORY" --name-only | grep -Ev "^(${allowed})$" || true)"
           if [ -n "$unexpected" ]; then
-            echo "Pull request #${number} changes files a dependency update never touches: not merged"
+            echo "Pull request #${number} changes files this update never touches: not merged"
             echo "$unexpected"
             exit 0
           fi
-          gh pr merge "$number" -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA" --delete-branch
+          if ! refusal="$(gh pr merge "$number" -R "$GITHUB_REPOSITORY" --squash \
+            --match-head-commit "$HEAD_SHA" --delete-branch 2>&1)"; then
+            echo "$refusal"
+            if [ "$allowed" = "$workflows" ] && grep -qi "workflow" <<<"$refusal"; then
+              echo "::warning::Pull request #${number} changes workflows and the App may not merge it: merge it by hand, or give the App the Workflows permission."
+              exit 0
+            fi
+            exit 1
+          fi
           commit="$(gh pr view "$number" -R "$GITHUB_REPOSITORY" --json mergeCommit --jq .mergeCommit.oid)"
           echo "merged=true" >> "$GITHUB_OUTPUT"
           echo "commit=${commit}" >> "$GITHUB_OUTPUT"

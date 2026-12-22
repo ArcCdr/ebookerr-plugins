@@ -1,34 +1,46 @@
-# Dependabot proposes every update as a pull request and CI judges it (the core's DPL-D5). The plugins'
-# exact runtime pins (PMG-D38) arrive one per pull request; dependency-sync.yml then moves the manifests,
-# plugin versions and changelogs on that same pull request and dependency-release.yml merges and tags it.
+# Dependabot proposes what the monthly lock-refresh pull request cannot (the core's DPL-D4, DPL-D5):
+# the tracked runtime pins (PMG-D38), major releases and actions. The plugins' exact runtime pins
+# arrive one per pull request; dependency-sync.yml then moves the manifests, plugin versions and
+# changelogs on that same pull request and dependency-release.yml merges and tags it. A FanFicFare
+# release is proposed the day it is published (the uv entry is checked every 6 hours, with no
+# cooldown for it); security updates (a repository setting) follow neither schedule nor cooldown.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: "/"
     schedule:
-      interval: weekly
-      day: monday
+      interval: cron
+      cronjob: "37 */6 * * *"
     cooldown:
       default-days: 7
-      semver-patch-days: 0  # a CVE fix is nearly always a patch: propose it the day it is published
+      exclude: ["fanficfare"]
     open-pull-requests-limit: 10
+    allow:
+      # The tracked runtime pins (scripts/requirement_pins.py), at any size of release.
+      - dependency-name: fanficfare
+      - dependency-name: pymupdf
+      - dependency-name: python-docx
+      - dependency-name: striprtf
+      # Everything else: majors only. update-types narrows version updates, never security updates.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     ignore:
       # Moved in lockstep by the core's `poe release-plugins` once that SDK is on PyPI.
       - dependency-name: ebookerr-sdk
     groups:
-      tools:
+      security:
+        applies-to: security-updates
         patterns: ["*"]
-        # The tracked runtime pins (scripts/requirement_pins.py) arrive one per pull request.
-        exclude-patterns: ["fanficfare", "pymupdf", "python-docx", "striprtf"]
-        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     groups:
       actions:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

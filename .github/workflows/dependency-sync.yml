@@ -1,6 +1,7 @@
 name: dependency-sync
 
-# Every two hours, or by hand: each open Dependabot pull request that moves a tracked requirement pin
+# After a failed CI run on a Dependabot branch (an unsynced pin fails it), every two hours, or by
+# hand: each open Dependabot pull request that moves a tracked requirement pin
 # gets the manifests, plugin versions and changelogs moved by `scripts/requirement_pins.py sync`,
 # pushed with the App's token so CI runs on it, and the dependency-release label. It also deletes the
 # retired bot's deps/* branches that no open pull request uses. Never started by a Dependabot event:
@@ -8,6 +9,9 @@ name: dependency-sync
 # the DEPS_BOT_PRIVATE_KEY secret (the core's docs/RELEASE.md).
 
 on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
   schedule:
     - cron: "23 */2 * * *"
   workflow_dispatch:
@@ -15,12 +19,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: dependency-sync
-  cancel-in-progress: false
-
 jobs:
   sync:
+    # Only a failed run can hold an unsynced pin; a passed one is dependency-release.yml's.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'failure' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/uv/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    # On the job, so a skipped run holds nothing.
+    concurrency:
+      group: dependency-sync
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
