@@ -226,7 +226,7 @@ def test_manifest_declares_a_deferred_narration_book_plugin() -> None:
     assert manifest.long_running is True
     assert manifest.run_timeout_s == 1800
     assert manifest.spi_version == "4.4"
-    assert manifest.version == "1.0.0"
+    assert manifest.version == "1.1.0"
     assert manifest.affinity == (
         ("chapter", ("base_url", "model")),
         ("", ("base_url", "model")),
