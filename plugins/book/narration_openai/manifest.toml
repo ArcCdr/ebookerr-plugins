@@ -1,6 +1,6 @@
 id = "narration_openai"
 name = "Narration (OpenAI-compatible)"
-version = "1.0.0"
+version = "1.1.0"
 type = "book"
 spi_version = "4.4"
 description = "Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character. A model of at least 14 B parameters is recommended."
