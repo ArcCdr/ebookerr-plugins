@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-15T10:10:32Z",
+  "generated_at": "2026-12-22T12:18:41Z",
   "plugins": [
     {
       "id": "audiobookshelf_sync",
@@ -3190,6 +3190,28 @@
       "deprecated": null,
       "releases": [
         {
+          "version": "1.1.0",
+          "published_at": "2026-12-22T12:18:40Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/narration_openai-1.1.0/narration_openai-1.1.0.zip",
+          "sha256": "6daf93a8de14a580a0708b7f8ebe21b0d773b40ebe1789102e9a628973302b4b",
+          "size": 16332,
+          "spi_version": "4.4",
+          "min_app_version": "",
+          "changelog": "Analyses the chapter you are listening to first, so the characters' voices are ready ahead of the voice. Needs ebookerr 3.1.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": true,
+            "roles": [
+              "narration"
+            ]
+          },
+          "requirements": []
+        },
+        {
           "version": "1.0.0",
           "published_at": "2026-12-15T10:10:32Z",
           "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/narration_openai-1.0.0/narration_openai-1.0.0.zip",
@@ -4008,6 +4030,28 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.2.0",
+          "published_at": "2026-12-22T12:18:41Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/speech_openai-1.2.0/speech_openai-1.2.0.zip",
+          "sha256": "801c4044156a5200920d73d33661f645df5b489566b8260688fb76cece9c38bf",
+          "size": 10101,
+          "spi_version": "4.4",
+          "min_app_version": "",
+          "changelog": "Test now fails when the server does not serve the model you set, and names it. The new Word timing language setting helps the timing of saved voices, and a timing server that stops answering no longer slows down every sentence. Needs ebookerr 3.1.0 or later.",
+          "sites": [],
+          "formats": [],
+          "capabilities": {
+            "auth_sites": [],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "speech"
+            ]
+          },
+          "requirements": []
+        },
         {
           "version": "1.1.0",
           "published_at": "2026-12-15T10:10:27Z",

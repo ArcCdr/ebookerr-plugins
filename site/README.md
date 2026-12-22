@@ -24,5 +24,5 @@
 | Komga Sync | `komga_sync` | Book | 1.16.0 | Publishes your books to a Komga server and reads your reading progress back. |
 | Cover generator | `llm_cover` | Book | 1.8.0 | Creates candidate covers for a book with image models you run or subscribe to: a language model first writes an image prompt from the opening chapters. |
 | Synopsis generator | `llm_synopsis` | Book | 1.7.0 | Writes a book's synopsis from its opening chapters with a language model you run or subscribe to. |
-| Narration (OpenAI-compatible) | `narration_openai` | Book | 1.0.0 | Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character. |
-| Speech (OpenAI-compatible) | `speech_openai` | Book | 1.1.0 | Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API. |
+| Narration (OpenAI-compatible) | `narration_openai` | Book | 1.1.0 | Finds a book's characters, who speaks each line and how, with a language model you run or subscribe to, so ebookerr can read it aloud with a voice per character. |
+| Speech (OpenAI-compatible) | `speech_openai` | Book | 1.2.0 | Reads your books aloud with the voices of a speech server you run or subscribe to, such as a local Kokoro server or any server that speaks the OpenAI audio API. |
