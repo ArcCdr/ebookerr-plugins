@@ -1,11 +1,12 @@
 name: core-ci
 
-# The core's CI checks this repository out beside it, so a core push that ships before this one
-# is verified against the previous plugins. After a push to main that changes plugin code, bring
-# the core up to this state: when a plugin's exact requirement pin moved (a dependency release),
-# the core's dev dependency group and uv.lock follow it (`sync-pins`, committed to the core's base
-# branch, whose push runs its ci); otherwise just re-run its ci. The generated files (README.md,
-# site/) are CI's own commits and never trigger it.
+# The core's CI checks this repository out beside it. After a bot's push to main that changes
+# plugin code (a dependency release), bring the core up to this state: when a plugin's exact
+# requirement pin moved, the core's dev dependency group and uv.lock follow it (`sync-pins`,
+# committed to the core's base branch, whose push runs its ci); otherwise just re-run its ci. The
+# owner's pushes go through the core's `poe push`, which checks both repositories first and starts
+# the core's ci itself, so they are left alone. The generated files (README.md, site/) are CI's own
+# commits and never trigger it.
 # Needs the ebookerr-deps-bot App (the core's docs/RELEASE.md) installed on ArcCdr/lit-ebookerr too
 # with "Actions: read and write" and "Contents: read and write": the default GITHUB_TOKEN cannot
 # act across repositories, and one App credential replaces a separate personal token that would
@@ -20,12 +21,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: core-ci
-  cancel-in-progress: true
-
 jobs:
   sync:
+    # A push by the owner is `poe push`'s: it has checked both repositories and runs the core's ci.
+    if: github.event_name == 'workflow_dispatch' || endsWith(github.actor, '[bot]')
+    # On the job, not the workflow: a skipped run must not cancel a bot's sync in progress.
+    concurrency:
+      group: core-ci
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
