@@ -1,3 +1,6 @@
+== 1.2.0 ==
+Test now fails when the server does not serve the model you set, and names it. The new Word timing language setting helps the timing of saved voices, and a timing server that stops answering no longer slows down every sentence. Needs ebookerr 3.1.0 or later.
+
 == 1.1.0 ==
 Speech (OpenAI-compatible) lists each voice's gender, age, accent and traits, sends a narration style as instructions, designs new voices and speaks with saved voices on servers that can (such as Qwen3-TTS), and can time each word through a transcription server. Needs ebookerr 2.32.1 or later.
 
