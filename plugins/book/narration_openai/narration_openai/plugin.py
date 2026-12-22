@@ -203,10 +203,8 @@ class NarrationOpenAiPlugin:
         analysed: _Chapter | None = None
         for index in indexes:
             chapter = self._chapter_of(ctx, doc, index, hrefs[index], language or "en", title, view)
-            if chapter is None:
-                unreadable = True
-                continue
-            if written.get(chapter.key) == chapter.smap.digest:
+            if chapter is None or written.get(chapter.key) == chapter.smap.digest:
+                unreadable = unreadable or chapter is None
                 continue
             if analysed is not None:
                 # One chapter per row: the rest waits for the follow-up row.
@@ -220,17 +218,20 @@ class NarrationOpenAiPlugin:
             script, cast = self._analyse(ctx, view, chapter, cast, len(hrefs), base_url, model)
             writes.append(_chapter_asset(chapter, script))
 
-        if not writes and requested is not None and unreadable:
-            # The one chapter asked for cannot be read: already warned, and not "up to date".
-            ctx.report_skip(view.book_id, "the chapter is unreadable")
-            return None
         if not writes:
-            ctx.report_skip(view.book_id, "the narration is up to date")
+            # The one chapter asked for that cannot be read (warned above) is not "up to date".
+            what, state = (
+                ("chapter", "unreadable")
+                if requested is not None and unreadable
+                else ("narration", "up to date")
+            )
+            ctx.report_skip(view.book_id, f"the {what} is {state}")
             ctx.logger.info(
-                'Narration skipped for "%s" (book_id=%s) by plugin=%s: it is up to date',
+                'Narration skipped for "%s" (book_id=%s) by plugin=%s: it is %s',
                 title,
                 view.book_id,
                 plugin_id,
+                state,
             )
             return None
         if analysed is not None:
