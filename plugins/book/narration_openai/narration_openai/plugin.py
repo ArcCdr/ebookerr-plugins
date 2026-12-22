@@ -163,8 +163,8 @@ class NarrationOpenAiPlugin:
     def _narrate_one(self, ctx: PluginContext, view: BookView, plugin_id: str) -> BookPatch | None:
         """Analyse the next chapter of one book, or the one a ``chapter:<n>`` row names.
 
-        Skips the book when its chapter is current or the row names no chapter, and holds
-        configuration when the endpoint is not set.
+        Skips the book when its chapter is current, when the row names no chapter or an
+        unreadable one, and holds configuration when the endpoint is not set.
         """
         base_url, model = self._endpoint(ctx, plugin_id)
         epub = epub_path_for(ctx, view)
@@ -199,10 +199,14 @@ class NarrationOpenAiPlugin:
 
         writes: list[AssetWrite] = []
         pending = False
+        unreadable = False
         analysed: _Chapter | None = None
         for index in indexes:
             chapter = self._chapter_of(ctx, doc, index, hrefs[index], language or "en", title, view)
-            if chapter is None or written.get(chapter.key) == chapter.smap.digest:
+            if chapter is None:
+                unreadable = True
+                continue
+            if written.get(chapter.key) == chapter.smap.digest:
                 continue
             if analysed is not None:
                 # One chapter per row: the rest waits for the follow-up row.
@@ -216,6 +220,10 @@ class NarrationOpenAiPlugin:
             script, cast = self._analyse(ctx, view, chapter, cast, len(hrefs), base_url, model)
             writes.append(_chapter_asset(chapter, script))
 
+        if not writes and requested is not None and unreadable:
+            # The one chapter asked for cannot be read: already warned, and not "up to date".
+            ctx.report_skip(view.book_id, "the chapter is unreadable")
+            return None
         if not writes:
             ctx.report_skip(view.book_id, "the narration is up to date")
             ctx.logger.info(
