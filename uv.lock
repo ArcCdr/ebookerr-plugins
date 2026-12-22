@@ -516,7 +516,7 @@ dev = [
 dev = [
     { name = "charset-normalizer", specifier = ">=3.5.3" },
     { name = "check-jsonschema", specifier = ">=0.40.0" },
-    { name = "ebookerr-sdk", extras = ["text", "generation"], specifier = "==4.5.1" },
+    { name = "ebookerr-sdk", extras = ["text", "generation"], specifier = "==4.5.2" },
     { name = "fanficfare", specifier = "==4.63.0" },
     { name = "mypy", specifier = ">=1.10" },
     { name = "packaging", specifier = ">=26.4" },
@@ -534,7 +534,7 @@ dev = [
 
 [[package]]
 name = "ebookerr-sdk"
-version = "4.5.1"
+version = "4.5.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "defusedxml" },
@@ -544,9 +544,9 @@ dependencies = [
     { name = "tinycss2" },
     { name = "uniseg" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fe/01/14f3a68b168ec5e82b2c0e46ae477941909b2155f95f64dacbb9aebe25be/ebookerr_sdk-4.5.1.tar.gz", hash = "sha256:273106ceb573ff4f5d0ffae8616627d08fcfa48c56b064a79095b2813c2458fe", size = 403511, upload-time = "2026-12-19T01:29:39.895Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/6c/4ee74b06c5c3fec59dd3c1932d60c012b42595659d4974325ecb56f0b234/ebookerr_sdk-4.5.2.tar.gz", hash = "sha256:c1fdc0d5f898627e78e3be06a5c663e5623c176887d351cd3c40e692a6d506d5", size = 403723, upload-time = "2026-12-22T08:28:36.181Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/b9/99b5ce92604f64b928b9d590adcc30d13e39d2189d3246bf3778974cb556/ebookerr_sdk-4.5.1-py3-none-any.whl", hash = "sha256:258f7f6f8dcf3bf49991a0e16121b5433047d1a910c034fea87d0b3f3e107bfe", size = 460589, upload-time = "2026-12-19T01:29:38.411Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/7b/2cb5e34209337dea726f952974306b60821fbb791b29b93170e8ee49c252/ebookerr_sdk-4.5.2-py3-none-any.whl", hash = "sha256:b1781ad6992a06269bd669f4fb37d1ff37bd69725d9521b7efc2134afe640c5a", size = 460755, upload-time = "2026-12-22T08:28:34.477Z" },
 ]
 
 [package.optional-dependencies]
