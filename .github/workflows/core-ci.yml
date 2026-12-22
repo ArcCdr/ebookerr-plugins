@@ -1,11 +1,13 @@
 name: core-ci
 
-# The core's CI checks this repository out beside it. After a bot's push to main that changes
-# plugin code (a dependency release), bring the core up to this state: when a plugin's exact
-# requirement pin moved, the core's dev dependency group and uv.lock follow it (`sync-pins`,
-# committed to the core's base branch, whose push runs its ci); otherwise just re-run its ci. The
-# owner's pushes go through the core's `poe push`, which checks both repositories first and starts
-# the core's ci itself, so they are left alone. The generated files (README.md, site/) are CI's own
+# The core's CI checks this repository out beside it, and the two hold one version of everything
+# they share (the core's DPL-TR-16). After a bot's push to main that changes plugin code (a
+# dependency release), and once a day, this brings both up to that state: the core's dev pins
+# follow the plugins' exact pins (`sync-pins`), and every package and uv version both use moves to
+# the newer of the two (`sync-deps`; action pins are left to `poe push`, as the App may not write
+# workflow files). What moved is pushed; after a bot's push that moved nothing in the core, the
+# core's ci is re-run. The owner's pushes go through the core's `poe push`, which does all of this
+# first and starts the core's ci itself. The generated files (README.md, site/) are CI's own
 # commits and never trigger it.
 # Needs the ebookerr-deps-bot App (the core's docs/RELEASE.md) installed on ArcCdr/lit-ebookerr too
 # with "Actions: read and write" and "Contents: read and write": the default GITHUB_TOKEN cannot
@@ -14,6 +16,8 @@ name: core-ci
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "53 5 * * *"
   push:
     branches: [main]
     paths-ignore: ["README.md", "site/**"]
@@ -23,12 +27,13 @@ permissions:
 
 jobs:
   sync:
-    # A push by the owner is `poe push`'s: it has checked both repositories and runs the core's ci.
-    if: github.event_name == 'workflow_dispatch' || endsWith(github.actor, '[bot]')
-    # On the job, not the workflow: a skipped run must not cancel a bot's sync in progress.
+    # A push by the owner is `poe push`'s: it has aligned and checked both repositories.
+    if: github.event_name != 'push' || endsWith(github.actor, '[bot]')
+    # On the job, so a skipped run holds nothing; never cancelled, so a run's own push to this
+    # repository cannot stop it before it has pushed the core.
     concurrency:
       group: core-ci
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -38,13 +43,17 @@ jobs:
           app-id: ${{ vars.DEPS_BOT_APP_ID }}
           private-key: ${{ secrets.DEPS_BOT_PRIVATE_KEY }}
           owner: ArcCdr
-          repositories: lit-ebookerr
+          repositories: |
+            lit-ebookerr
+            ebookerr-plugins
           permission-actions: write
           permission-contents: write
       # Side by side, as on a developer machine: the core finds ../ebookerr-plugins by itself.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: ebookerr-plugins
+          ref: main
+          token: ${{ steps.app.outputs.token }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ArcCdr/lit-ebookerr
@@ -56,26 +65,35 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: ${{ env.UV_VERSION }}
-      - name: Sync the core's dev pins with this repository
+      - name: Bring both repositories to one state
         id: sync
         working-directory: lit-ebookerr
         run: |
           uv sync --frozen
-          git config user.name "ebookerr-deps-bot[bot]"
-          git config user.email "ebookerr-deps-bot[bot]@users.noreply.github.com"
-          before="$(git rev-parse HEAD)"
+          for repo in . ../ebookerr-plugins; do
+            git -C "$repo" config user.name "ebookerr-deps-bot[bot]"
+            git -C "$repo" config user.email "ebookerr-deps-bot[bot]@users.noreply.github.com"
+          done
+          core="$(git rev-parse HEAD)"
+          plugins="$(git -C ../ebookerr-plugins rev-parse HEAD)"
           uv run --no-sync python -m src.tools.plugins_repo sync-pins
-          if [ "$(git rev-parse HEAD)" = "$before" ]; then
+          uv run --no-sync python -m src.tools.plugins_repo sync-deps --no-workflows
+          # A push from the owner may have landed meanwhile: rebase over it once.
+          publish() {
+            git -C "$1" push origin "HEAD:$2" \
+              || { git -C "$1" pull --rebase origin "$2" && git -C "$1" push origin "HEAD:$2"; }
+          }
+          if [ "$(git -C ../ebookerr-plugins rev-parse HEAD)" != "$plugins" ]; then
+            publish ../ebookerr-plugins main
+          fi
+          if [ "$(git rev-parse HEAD)" = "$core" ]; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A push from the owner may have landed meanwhile: rebase over it once.
-          git push origin HEAD:feat/implementation \
-            || { git pull --rebase origin feat/implementation \
-                 && git push origin HEAD:feat/implementation; }
+          publish . feat/implementation
           echo "pushed=true" >> "$GITHUB_OUTPUT"
       - name: Re-run the core's ci against this state
-        if: steps.sync.outputs.pushed != 'true'
+        if: steps.sync.outputs.pushed != 'true' && github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: gh workflow run ci.yml --repo ArcCdr/lit-ebookerr --ref feat/implementation
