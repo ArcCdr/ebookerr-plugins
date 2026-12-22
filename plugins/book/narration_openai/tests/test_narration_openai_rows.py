@@ -487,3 +487,25 @@ def test_a_row_for_a_current_or_missing_chapter_is_skipped(
     assert ctx.skips == [("b1", reason)]
     assert model.calls == []
     assert ctx.deferrals == []
+
+
+def test_a_row_for_an_unreadable_chapter_says_so(
+    monkeypatch: pytest.MonkeyPatch, ctx: FakeContext, book: Book
+) -> None:
+    """A row for a chapter document that cannot be read is not reported as up to date."""
+    ctx.ui_context = {"stage": "chapter:2"}
+    real = EpubDocument.member_bytes
+
+    def member_bytes(doc: EpubDocument, name: str) -> bytes | None:
+        """Answer the second chapter's bytes as no UTF-8 text."""
+        return b"\xff\xfe\xfa" if name.endswith("c2.xhtml") else real(doc, name)
+
+    monkeypatch.setattr(EpubDocument, "member_bytes", member_bytes)
+    model = Model()
+
+    patches = _run(monkeypatch, ctx, model, _view())
+
+    assert patches == []
+    assert ctx.skips == [("b1", "the chapter is unreadable")]
+    assert model.calls == []
+    assert ctx.deferrals == []
