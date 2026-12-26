@@ -6,7 +6,7 @@
     "maintainer": "ArcCdr",
     "homepage": "https://github.com/ArcCdr/ebookerr-plugins"
   },
-  "generated_at": "2026-12-22T12:18:41Z",
+  "generated_at": "2026-12-26T05:45:46Z",
   "plugins": [
     {
       "id": "audiobookshelf_sync",
@@ -3437,6 +3437,34 @@
       "starter": false,
       "deprecated": null,
       "releases": [
+        {
+          "version": "1.7.2",
+          "published_at": "2026-12-26T05:45:46Z",
+          "url": "https://github.com/ArcCdr/ebookerr-plugins/releases/download/pdf_download_source-1.7.2/pdf_download_source-1.7.2.zip",
+          "sha256": "3342f2a225ec3e41d0a69bb09cfa27b12da88c5e5834c62da727c417a2bb3af7",
+          "size": 8680,
+          "spi_version": "4.0",
+          "min_app_version": "",
+          "changelog": "Updated to pymupdf 2.3.",
+          "sites": [],
+          "formats": [
+            "pdf"
+          ],
+          "capabilities": {
+            "auth_sites": [
+              "*"
+            ],
+            "writes_epub": false,
+            "events": [],
+            "deferred": false,
+            "roles": [
+              "converter"
+            ]
+          },
+          "requirements": [
+            "pymupdf==2.3"
+          ]
+        },
         {
           "version": "1.7.1",
           "published_at": "2026-12-07T15:48:24Z",
